@@ -1,0 +1,324 @@
+"""How the AC delivers the target. Pure functions, no Home Assistant imports. Temperatures in °C.
+
+Every answer comes from what the room and the AC are doing right now, so the same
+readings always give the same answer and nothing waits its turn. In Auto the AC runs
+to the target and then goes off until the room leaves the comfortable range. The one wait is
+before switching between heating and cooling, which protects the AC's compressor.
+The one time limit is on fan only, which gives way to cooling if the room is still
+too warm.
+"""
+
+import math
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Control settings, already resolved from house defaults and room overrides."""
+
+    tolerance: float = 0.5
+    # Between the AC heating and cooling, either way: protects its compressor.
+    switch_wait: timedelta = timedelta(minutes=5)
+    # Inside the comfortable range in Auto, run the fan when it's this much hotter outside than
+    # the room feels. Off for a room with no outdoor source.
+    fan_when_hot_outside: bool = True
+    hot_outside_by: float = 2.0
+
+
+# Fixed by the design, not settings.
+FAN_ONLY_HUMIDITY_LIMIT = 60.0  # %; above this, cooling is needed to dry the air
+FAN_HIGHEST_BEYOND = 1.5  # °C from the target
+FAN_DRYING_HUMIDITY = 60.0  # %; above this, cooling uses the lowest speed
+# After Local Warming sends a command, the AC's reports are not a person's change.
+SETTLING_TIME = timedelta(seconds=30)
+OTHER_WAY = {"heat": "cool", "cool": "heat"}
+# How long Auto leaves the AC on fan only with the room still above the comfortable range. Fan
+# only moves air and cools nothing, so past this the AC cools.
+FAN_ONLY_TIME = timedelta(minutes=10)
+# The fan for a hot day stops this much less hot outside than it started, so an
+# outdoor reading that jitters can't turn it on and off.
+HOT_OUTSIDE_STOP_BELOW = 1.0  # °C
+
+
+@dataclass(frozen=True)
+class Ac:
+    """What the AC is doing now and what it can do."""
+
+    mode: str  # off, heat, cool or fan_only
+    setpoint: float
+    fan_speed: str | None
+    modes: frozenset[str]
+    fan_speeds: tuple[str, ...]  # rankable speeds, lowest first
+    step: float
+    min_setpoint: float
+    max_setpoint: float
+    temperature: float | None = None  # what the AC's own sensor reads
+
+
+@dataclass(frozen=True)
+class Room:
+    target: float
+    # How the room feels in still air: the number people see. Never how it feels
+    # with the AC's fan on. The fan changes that the moment it starts, and an answer
+    # worked out from it would undo itself: fan only makes a warm room feel cool,
+    # heating answers, stops at once because the room is still warm, and the fan
+    # starts again. Going by still air, what the AC is doing never changes what the
+    # room is taken to feel like.
+    feels_like: float
+    humidity: float | None
+    mode: str  # the thermostat's mode: off, auto, heat, cool or fan_only
+    fan_mode: str  # auto, or a speed the user is holding
+    ac: Ac
+    # How much each of the AC's fan speeds lowers feels-like, against still air: the
+    # same whatever the AC is doing now. In the order of ac.fan_speeds. From comfort.py.
+    fan_reach: tuple[float, ...]
+    last_heating: datetime  # the last time the AC was seen heating
+    last_cooling: datetime  # the last time the AC was seen cooling
+    switch_now_at: datetime | None = None  # when a person last skipped the wait
+    fan_only_since: datetime | None = None  # since when the AC has been on fan only
+    outdoor_temperature: float | None = None  # what it is outside right now
+    settings: Settings = field(default_factory=Settings)
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What to send to the AC. None means leave it as it is.
+
+    waiting_for is the mode Auto will switch to at switch_at, once the wait that protects the AC
+    is over. fan_only_until is when fan only gives way to cooling, if the room is
+    still above the comfortable range then.
+    """
+
+    mode: str | None = None
+    setpoint: float | None = None
+    fan_speed: str | None = None
+    waiting_for: str | None = None
+    switch_at: datetime | None = None
+    fan_only_until: datetime | None = None
+
+
+def decide(room: Room, now: datetime) -> Decision:
+    if room.mode == "off":
+        return Decision()
+    gap = room.feels_like - room.target
+    inside_band = abs(gap) <= room.settings.tolerance
+    mode = waiting_for = switch_at = None
+    if room.mode != "auto":
+        if room.ac.mode != room.mode:
+            mode = room.mode  # a forced mode applies at once
+    else:
+        stopping = _reached_target(room, gap)
+        if (
+            inside_band
+            and (stopping or room.ac.mode in ("off", "fan_only"))
+            and _hot_outside(room)
+        ):
+            # Instead of off, the fan, so the room keeps feeling right on a hot day.
+            mode = None if room.ac.mode == "fan_only" else "fan_only"
+        elif stopping:
+            mode = "off"
+        if not inside_band:
+            # Past the target and out the other side, the AC goes off and what
+            # comes next is worked out in the same check.
+            wanted, switch_at = _auto_mode(room, gap, now, mode == "off")
+            if switch_at is None:
+                mode = wanted or mode
+            else:
+                waiting_for = wanted
+    running = mode or room.ac.mode
+    fan_only_until = None
+    if running == "fan_only" and room.mode == "auto" and not inside_band:
+        fan_only_until = (room.fan_only_since or now) + FAN_ONLY_TIME
+    setpoint = fan_speed = None
+    if running != "off":  # an AC that is off, or going off, is sent nothing else
+        setpoint = _setpoint(room, gap, inside_band, running, mode is not None)
+        fan_speed = _fan_speed(room, gap, running)
+    return Decision(
+        mode=mode,
+        setpoint=setpoint,
+        fan_speed=fan_speed,
+        waiting_for=waiting_for,
+        switch_at=switch_at,
+        fan_only_until=fan_only_until,
+    )
+
+
+def is_direct_change(last_sent: float, ac_now: float, step: float) -> bool:
+    """Whether someone changed the AC's setpoint on the AC itself.
+
+    Less than a step is the AC's own rounding.
+    """
+    return abs(ac_now - last_sent) >= step
+
+
+def _reached_target(room: Room, gap: float) -> bool:
+    """Whether Auto's work is done, so the AC goes off.
+
+    It then stays off until the room leaves the comfortable range.
+    """
+    if room.ac.mode == "heat":
+        return gap >= 0
+    return room.ac.mode in ("cool", "fan_only") and gap <= 0
+
+
+def _hot_outside(room: Room) -> bool:
+    """Whether it's hot enough outside for Auto to run the fan in a comfortable room.
+
+    Hotter than the room feels by the setting to start, and by a degree less to keep
+    going, worked out from what the AC is doing now. With no outdoor reading the fan
+    is left as it is, so a reading that drops out can't turn the AC off and on.
+    """
+    settings = room.settings
+    if not settings.fan_when_hot_outside or "fan_only" not in room.ac.modes:
+        return False
+    running = room.ac.mode == "fan_only"
+    if room.outdoor_temperature is None:
+        return running
+    hotter_by = settings.hot_outside_by
+    if running:
+        return room.outdoor_temperature - room.feels_like > (
+            hotter_by - HOT_OUTSIDE_STOP_BELOW
+        )
+    return room.outdoor_temperature - room.feels_like >= hotter_by
+
+
+def _auto_mode(
+    room: Room, gap: float, now: datetime, stopping: bool
+) -> tuple[str | None, datetime | None]:
+    """The mode Auto wants for a room outside the comfortable range, and when it may start.
+
+    Returns the mode (None to keep the current one) and the end of the wait between
+    heating and cooling where there is one. stopping says the AC is going off in this
+    same check, so it counts as off here.
+    """
+    ac = room.ac
+    ac_mode = "off" if stopping else ac.mode
+    fan_only_over = (
+        ac_mode == "fan_only"
+        and room.fan_only_since is not None
+        and now - room.fan_only_since >= FAN_ONLY_TIME
+    )
+    if gap < 0:
+        wanted = "heat"
+    # Once heating or cooling, the AC is never dropped to fan only: that would start
+    # and stop its compressor as the room moves around the comfortable range. After 10 minutes of
+    # fan only, cooling takes over.
+    elif ac_mode not in OTHER_WAY and not fan_only_over and _fan_only_suits(room, gap):
+        wanted = "fan_only"
+    else:
+        wanted = "cool"
+    other = OTHER_WAY.get(wanted)
+    # An AC running the other way has passed the target by here, so it is stopping.
+    if wanted == ac_mode or wanted not in ac.modes:
+        return None, None
+    if other is None:
+        return wanted, None
+    # The AC goes off once it reaches the target, so the wait counts from when it
+    # was last running the other way: now, if it is only just stopping.
+    if ac.mode == other:
+        stopped = now
+    else:
+        stopped = room.last_heating if other == "heat" else room.last_cooling
+    switch_at = stopped + room.settings.switch_wait
+    skipped = room.switch_now_at is not None and room.switch_now_at >= stopped
+    if now < switch_at and not skipped:
+        return wanted, switch_at
+    return wanted, None
+
+
+def _fan_only_suits(room: Room, gap: float) -> bool:
+    """Whether air movement alone can make the room feel inside the comfortable range."""
+    return (
+        "fan_only" in room.ac.modes
+        and room.humidity is not None
+        and room.humidity < FAN_ONLY_HUMIDITY_LIMIT
+        and gap - room.settings.tolerance <= (room.fan_reach or (0.0,))[-1]
+    )
+
+
+def _setpoint(
+    room: Room, gap: float, inside_band: bool, running: str, switching: bool
+) -> float | None:
+    """The AC's setpoint, worked out from its own reading.
+
+    The AC regulates its own sensor, so to move the room by the gap its sensor has to
+    move by the gap too: the setpoint is the AC's reading less the gap. While the room
+    is on one side of the comfortable range the setpoint only moves one way, so a reading that
+    jitters doesn't send the AC a command each time.
+    """
+    ac = room.ac
+    if running not in OTHER_WAY:
+        return None
+    reading = room.target if ac.temperature is None else ac.temperature
+    wanted = reading - gap
+    if not inside_band or switching:
+        setpoint = _clamp_to_ac(ac, wanted)
+    elif room.mode == "auto" and (gap > 0) == (running == "cool") and gap != 0:
+        # Back inside the comfortable range but short of the target, where Auto turns the AC off.
+        # Rounded on past the AC's reading, so the AC doesn't stop before it.
+        step = math.floor(wanted / ac.step) if gap > 0 else math.ceil(wanted / ac.step)
+        setpoint = _clamp_to_ac(ac, step * ac.step)
+    else:
+        return None
+    if not switching:
+        setpoint = min(ac.setpoint, setpoint) if gap > 0 else max(ac.setpoint, setpoint)
+    return None if setpoint == ac.setpoint else setpoint
+
+
+def _fan_speed(room: Room, gap: float, mode: str) -> str | None:
+    """The fan speed to set when Local Warming manages the fan.
+
+    Chosen from how the room feels in still air, like everything else here, so the
+    fan's own effect on how the room feels never changes the answer. The one
+    exception is the speed on fan only (_fan_only_speed).
+    """
+    speeds = room.ac.fan_speeds
+    if room.fan_mode != "auto":
+        # A held speed is sent again whenever the AC isn't on it.
+        return None if room.ac.fan_speed == room.fan_mode else room.fan_mode
+    if not speeds:
+        return None
+    if abs(gap) <= room.settings.tolerance:
+        speed = speeds[0]
+    elif mode == "fan_only":
+        speed = _fan_only_speed(room, gap)
+    elif abs(gap) > FAN_HIGHEST_BEYOND:
+        speed = speeds[-1]
+    elif (
+        mode == "cool"
+        and room.humidity is not None
+        and room.humidity > FAN_DRYING_HUMIDITY
+    ):
+        speed = speeds[0]  # the lowest dries the air better while cooling
+    else:
+        speed = speeds[(len(speeds) - 1) // 2]
+    return None if speed == room.ac.fan_speed else speed
+
+
+def _fan_only_speed(room: Room, gap: float) -> str:
+    """The lowest speed whose air movement is enough, for a room above the comfortable range.
+
+    Unlike the rest, this goes by how the room feels with the fan on: moving air is
+    all fan only has. The speed the AC is on stays while the room feels inside the
+    comfortable range with it, so a reading that moves a little doesn't change the speed. When it
+    doesn't, the lowest speed that brings the room inside the comfortable range is chosen, or the
+    highest when none can.
+    """
+    speeds = room.ac.fan_speeds
+    reach = dict(zip(speeds, room.fan_reach, strict=True))
+    on = room.ac.fan_speed
+    tolerance = room.settings.tolerance
+    if on in reach and abs(gap - reach[on]) <= tolerance:
+        return on
+    enough = (speed for speed in speeds if gap - reach[speed] <= tolerance)
+    return next(enough, speeds[-1])
+
+
+def _clamp_to_ac(ac: Ac, value: float) -> float:
+    return max(ac.min_setpoint, min(ac.max_setpoint, _round_to_step(value, ac.step)))
+
+
+def _round_to_step(value: float, step: float) -> float:
+    """Round to the AC's step, halves away from zero."""
+    return math.copysign(math.floor(abs(value) / step + 0.5) * step, value)

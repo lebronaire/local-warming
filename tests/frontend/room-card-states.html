@@ -1,0 +1,76 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Room card states</title><!-- Every state of the room card, wide and narrow, with fake rooms: serve the repo root over HTTP and open /tests/frontend/room-card-states.html. -->
+<style>
+  body{font-family:sans-serif;margin:0;padding:16px;background:#f5f5f5;--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272}
+  section{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:24px}
+  figure{margin:0} figcaption{font-size:12px;color:#666;margin-bottom:4px}
+  ha-card{border-radius:12px}
+  /* Stands in for Home Assistant's icon: a box the size the icon would be. */
+  ha-icon{display:inline-block;flex:none;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);border-radius:50%;background:currentColor;opacity:.35}
+</style></head><body>
+<script type="module">
+// Stands in for Home Assistant's card: like it, it draws itself a moment after it is
+// made, and what is in it has no size until then.
+customElements.define("ha-card", class extends HTMLElement {
+  constructor() {
+    super();
+    const drawn = this.attachShadow({ mode: "open" });
+    this.updateComplete = Promise.resolve().then(() => {
+      drawn.innerHTML = "<style>:host{display:block;background:var(--card-background-color)}</style><slot></slot>";
+    });
+  }
+});
+await import("/custom_components/local_warming/frontend/local-warming-room-card.js?v=" + Date.now());
+const soon = () => new Date(Date.now() + 272000).toISOString();
+const base = { room_id: "x", name: "Lounge Room", state: "cool", status: "Cooling", in_control: true, thermostat_entity: "climate.x",
+  feels_like: "25.1°", target: "23°", humidity: "58%", ac: { available: true, mode: "cool", mode_name: "Cool", fan: "Low" },
+  scale: { feels_like: 80, from: 37.5, to: 62.5 } };
+const off = { available: true, mode: "off", mode_name: "Off" };
+const waiting = { ...base, state: "heat_soon", status: "Heating soon", switch_now_entity: "button.x",
+  waiting: { text: "Heating in {time}", until: soon() } };
+const names = { auto: "Auto", cool: "Cool", heat: "Heat", fan_only: "Fan only", off: "Off", low: "Low", medium: "Medium", high: "High" };
+const hass = (mode, fan = "auto") => ({
+  states: { "climate.x": { state: mode, attributes: { temperature: 23, target_temp_step: 0.5, min_temp: 16, max_temp: 28,
+    hvac_modes: ["auto", "cool", "heat", "fan_only", "off"], fan_modes: ["auto", "low", "medium", "high"], fan_mode: fan } } },
+  formatEntityState: (_, value) => names[value], formatEntityAttributeValue: (_, __, value) => names[value],
+  callService: async (domain, service, data) => console.log(service, data),
+});
+const states = [
+  ["Cooling", base, hass("auto")],
+  ["Widest top row", { ...base, state: "fan_only", status: "Fan only", ac: { ...base.ac, fan: "Medium" } }, hass("auto")],
+  ["Idle, AC resting in Auto", { ...base, state: "idle", status: "Idle", feels_like: "23.2°", ac: off, scale: { ...base.scale, feels_like: 55 } }, hass("auto")],
+  ["Mode open", base, hass("auto"), "mode"],
+  ["Fan open", base, hass("auto"), "fan"],
+  ["Waiting to switch", waiting, hass("auto")],
+  ["Manual", { ...base, state: "manual", status: "Manual" }, hass("cool", "high")],
+  ["Away", { ...base, state: "away", status: "Away", ac: off }, hass("auto")],
+  ["Off", { ...base, state: "off", status: "Off", ac: off }, hass("off")],
+  ["Stopped", { ...base, state: "stopped", status: "Stopped", ac: off, resume_entity: "button.r" }, hass("auto")],
+  ["Offline", { ...base, state: "offline", status: "Offline", ac: { available: false } }, hass("auto")],
+  ["Disabled", { ...base, state: "normal_ac", status: "Disabled", in_control: false }, hass("cool")],
+];
+for (const width of [400, 380, 240]) {
+  const section = document.createElement("section");
+  for (const [label, room, fake, open] of states) {
+    const figure = document.createElement("figure");
+    figure.style.width = `${width}px`;
+    figure.innerHTML = `<figcaption>${label}, ${width}px</figcaption>`;
+    const card = document.createElement("local-warming-room-card");
+    card.dataset.label = `${label}, ${width}`;
+    card._given = true; card._hass = fake; card._open = open ?? null;
+    figure.append(card); section.append(figure);
+    card.room = room;
+  }
+  document.body.append(section);
+}
+// The top row is fitted the same however often the card is drawn: the title says so.
+const tight = () => [...document.querySelectorAll("local-warming-room-card")].filter((card) =>
+  card.shadowRoot.querySelector(".lw-room__header--tight")).map((card) => card.dataset.label);
+const settled = () => new Promise((done) => setTimeout(done, 100));
+await settled();
+const first = tight();
+for (const card of document.querySelectorAll("local-warming-room-card")) card._render();
+await settled();
+const again = tight();
+const wide = again.filter((label) => label.endsWith(", 400") && !label.startsWith("Waiting"));
+document.title = String(first) === String(again) && !wide.length ? "PASS" : `FAIL: ${first} | ${again}`;
+</script></body></html>

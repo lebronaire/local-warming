@@ -1,0 +1,36 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Panel load test</title><!-- Loads the panel the way Home Assistant does on a page refresh: a module script tag, then the element is made and handed hass as soon as the script's load event fires. Serve the repo root over HTTP and open /tests/frontend/panel-load.html. The page title says PASS once the panel shows its rooms. -->
+<style>body{font-family:sans-serif;margin:0;background:#f5f5f5} local-warming-panel{display:block}</style></head><body>
+<script type="module">
+const room = { room_id: "office", name: "Office", state: "idle", status: "Idle", in_control: true,
+  thermostat_entity: "climate.office", feels_like: "22.4°", target: "22°", humidity: "50%",
+  ac: { available: true, mode: "off", mode_name: "Off" }, scale: { feels_like: 60, from: 37.5, to: 62.5 } };
+const hass = { states: { "climate.office": { state: "auto", attributes: { temperature: 22, hvac_modes: ["auto", "off"], fan_modes: ["auto"] } } },
+  themes: {}, callWS: async () => ({}), callService: async () => {},
+  connection: { subscribeMessage: (cb) => { setTimeout(() => cb({ running: true, rooms: [room] })); return Promise.resolve(() => {}); } } };
+// As Home Assistant's custom panel does: load the module with a script tag, then make the element.
+const script = document.createElement("script");
+script.type = "module";
+script.src = `/custom_components/local_warming/frontend/local-warming-panel.js?v=${Date.now()}`;
+script.onload = () => {
+  const panel = document.createElement("local-warming-panel");
+  Object.assign(panel, { panel: {}, hass, narrow: false, route: { prefix: "/local-warming", path: "" } });
+  document.body.append(panel);
+  setTimeout(() => {
+    const root = panel.shadowRoot;
+    const shown = root?.querySelector("local-warming-room-card");
+    // The room's name sits in the title row above its card, with a cog to its page.
+    const head = root?.querySelector(".room-head");
+    const named = head?.querySelector("h2")?.textContent === "Office" && !shown?.shadowRoot.textContent.includes("Office");
+    const cog = head?.querySelector('button[data-act="room"][data-id="office"]');
+    // A tap on the card opens the room's thermostat, as on a dashboard; only the cog opens the room's page.
+    let opened = null, went = false;
+    panel.addEventListener("hass-more-info", (event) => (opened = event.detail.entityId));
+    window.addEventListener("location-changed", () => (went = true));
+    shown?.shadowRoot.querySelector(".lw-room__readout")?.click();
+    const tapped = opened === "climate.office" && !went;
+    document.title = !shown ? "FAIL: blank panel" : !named ? "FAIL: name not above the card" : !cog ? "FAIL: no cog"
+      : !tapped ? "FAIL: a tap on the card didn't open the thermostat" : "PASS";
+  }, 1000);
+};
+document.head.append(script);
+</script></body></html>

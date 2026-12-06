@@ -1,0 +1,25 @@
+{
+  "domain": "local_warming",
+  "name": "Local Warming",
+  "after_dependencies": [
+    "frontend",
+    "logbook",
+    "panel_custom",
+    "recorder"
+  ],
+  "codeowners": [
+    "@lebronaire"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/lebronaire/local-warming",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/lebronaire/local-warming/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.35.1"
+}

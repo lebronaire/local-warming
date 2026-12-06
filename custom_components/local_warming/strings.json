@@ -1,0 +1,70 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Local Warming",
+        "description": "Set up the house and its rooms in the Local Warming panel in the sidebar."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Local Warming is already set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "room_temperature": {
+        "name": "Room temperature"
+      },
+      "feels_like": {
+        "name": "Feels like"
+      },
+      "outdoor_adjustment": {
+        "name": "Outdoor adjustment"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "offline": "Offline",
+          "stopped": "Stopped",
+          "off": "Off",
+          "manual": "Manual",
+          "away": "Away",
+          "normal_ac": "Disabled",
+          "cool": "Cooling",
+          "heat": "Heating",
+          "fan_only": "Fan only",
+          "cool_soon": "Cooling soon",
+          "heat_soon": "Heating soon",
+          "idle": "Idle"
+        }
+      }
+    },
+    "switch": {
+      "control": {
+        "name": "Local Warming"
+      }
+    },
+    "button": {
+      "resume": {
+        "name": "Resume"
+      },
+      "switch_now": {
+        "name": "Switch now"
+      }
+    }
+  },
+  "issues": {
+    "no_room_temperature": {
+      "title": "{room}: waiting for a temperature reading",
+      "description": "None of the temperature sensors for {room} are sending readings, so Local Warming is leaving its AC as it is. If a sensor is off or out of battery, Local Warming picks up again once it's back. You can also choose different sensors in the room's settings."
+    },
+    "ac_unavailable": {
+      "title": "{room}: air conditioner not responding",
+      "description": "The air conditioner for {room} has been unavailable for 10 minutes. Local Warming will carry on when it's back."
+    },
+    "safety_stop": {
+      "title": "{room}: Local Warming has stopped",
+      "description": "Local Warming was changing the air conditioner for {room} too often, so it turned the AC off and stopped, to protect it. This shouldn't happen in normal running. Check that nothing else is changing this AC, such as an automation or the AC's own schedule. To start again, press Start again on the room's card, or choose a mode."
+    }
+  }
+}

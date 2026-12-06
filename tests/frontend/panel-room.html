@@ -1,0 +1,235 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Panel room test</title><!-- A room's page in the panel, all three tabs, with a fake house. Serve the repo root over HTTP and open /tests/frontend/panel-room.html. The page title says PASS once every check holds; add ?tab=events or ?tab=overview to be left on that tab to look at (Overview by default). -->
+<style>body{font-family:sans-serif;margin:0;background:#f5f5f5;--card-background-color:#fff;--primary-text-color:#212121;--secondary-text-color:#727272;--primary-color:#03a9f4;--divider-color:#e0e0e0} local-warming-panel{display:block}</style></head><body>
+<script type="module">
+customElements.define("ha-selector", class extends HTMLElement {});
+const leaveOn = new URLSearchParams(location.search).get("tab"); // read before the panel changes the address
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+let cooling = true, inControl = true;
+// The room's whole history, newest first: 70 changes, one every 45 minutes.
+let history = Array.from({ length: 70 }, (_, n) => ({
+  time: ago(10 + n * 45), text: n % 2 ? "Cooling turned on" : `Set to feel like ${22 + (n % 3)}°`,
+  by: n % 2 ? "By Local Warming" : "In Home Assistant", icon: n % 2 ? "fire" : "account",
+  // What the Events table shows of the room, outside and the AC at the time; the oldest knew no outdoor sensor.
+  details: { target: n % 2 ? "23°" : "22° → 23°", feels_like: "24.3°", room_temperature: "24.6°", humidity: "58%",
+    outdoor: n === 69 ? null : "30°", outdoor_humidity: n === 69 ? null : "40%", running_average: "24.1°", shift: "+0.4°",
+    mode: "Auto", fan: "Auto", ac: "Cool, 22°, fan Low" },
+}));
+const room = () => ({
+  room_id: "lounge", name: "Lounge Room", state: inControl ? (cooling ? "cool" : "idle") : "normal_ac", status: inControl ? (cooling ? "Cooling" : "Idle") : "Disabled", in_control: inControl,
+  control_entity: "switch.lounge_control", thermostat_entity: "climate.lounge", resume_entity: "button.lounge_resume", switch_now_entity: "button.lounge_switch_now",
+  feels_like: cooling ? "24.6°" : "23.2°", room_temperature: "25.1°", target: "23°", humidity: "58%", 
+  ac_device: { id: "acdev", name: "Lounge AC", model: "nanoc6-sez60da", manufacturer: "home", firmware: "1.0.9 (ESPHome 2026.11.1)",
+    integration: { domain: "esphome", name: "ESPHome" } },
+  weather: inControl ? { average: "24.1°", effect: "Feels 0.4° cooler" } : null,
+  scale: { feels_like: 78, from: 37.5, to: 62.5 },
+  ac: cooling ? { available: true, mode: "cool", mode_name: "Cool", setpoint: "22°", fan: "Low" } : { available: true, mode: "off", mode_name: "Off", setpoint: "22°", fan: "Low" },
+  waiting: null,
+  recent: history.slice(0, 5),
+});
+const config = { house: { outdoor_temperature: null, outdoor_humidity: null, people: [], settings: { tolerance: 0.5, outdoor_shift: false } },
+  groups: [{ key: "comfort", title: "Comfort", description: "Tells Local Warming what feels right.", collapsed: false,
+    settings: [{ key: "tolerance", label: "Comfortable range", help: "", kind: "delta", options: [], min: 0.1, max: 3, step: 0.1, unit: "°C", row_with: "", row_label: "", more: [] }] }],
+  room_only_by_question: [], fan_speeds: [],
+  rooms: [{ room_id: "lounge", name: "Lounge Room", ac: null, temperature_sensors: [], humidity_sensors: [], fan_speeds: {}, blows_on_people: false, people: null, overrides: {} }] };
+// As local_warming/room_events answers: 50 at a time, older than before.
+const events = ({ before }) => {
+  const older = history.filter((event) => !before || event.time < before);
+  return { events: older.slice(0, 50), more: older.length > 50 };
+};
+let push, asked = 0;
+const called = [];
+const hass = {
+  states: { "climate.lounge": { state: "auto", attributes: { temperature: 23, target_temp_step: 1, min_temp: 16, max_temp: 28,
+    hvac_modes: ["auto", "cool", "heat", "off"], fan_modes: ["auto", "low", "high"], fan_mode: "auto" } } },
+  themes: {}, callService: async (domain, service, data) => { called.push(`${domain}.${service} ${data.entity_id}`); },
+  callWS: async (msg) => {
+    if (msg.type.endsWith("get_config")) return structuredClone(config);
+    if (msg.type.endsWith("room_events")) { asked += 1; return structuredClone(events(msg)); }
+    return {};
+  },
+  connection: { subscribeMessage: (cb) => { push = () => cb({ running: true, rooms: [room()] }); setTimeout(push); return Promise.resolve(() => {}); } },
+};
+const script = document.createElement("script");
+script.type = "module";
+script.src = `/custom_components/local_warming/frontend/local-warming-panel.js?v=${Date.now()}`;
+script.onload = async () => {
+  const panel = document.createElement("local-warming-panel");
+  Object.assign(panel, { panel: {}, hass, narrow: false, route: { prefix: "/local-warming", path: "/room/lounge" } });
+  document.body.append(panel);
+  await wait(500);
+  const root = panel.shadowRoot;
+  const fail = (why) => { document.title = `FAIL: ${why}`; throw new Error(why); };
+  const tabs = () => [...root.querySelectorAll(".tab")].map((tab) => `${tab.textContent}${tab.hasAttribute("aria-current") ? "*" : ""}`).join(" ");
+  const left = (selector) => Math.round(root.querySelector(selector)?.getBoundingClientRect().left ?? -1);
+  const go = async (path) => { panel.route = { prefix: "/local-warming", path }; await wait(300); };
+  let went = "";
+  window.addEventListener("location-changed", () => (went = location.pathname));
+
+  // Overview: the logo, the room's name, its three tabs, and its room card, lined up at the left.
+  if (!root.querySelector(".toolbar h1 img")) fail("no logo in the toolbar");
+  if (root.querySelector(".heading h2")?.textContent !== "Lounge Room") fail("no room name under the logo");
+  if (tabs() !== "Overview* Events Settings") fail(`tabs ${tabs()}`);
+  const card = root.querySelector(".page local-warming-room-card");
+  if (!card) fail("no room card");
+  if (root.querySelector(".room-head")) fail("a title row above the card");
+  if (new Set([".toolbar .column", ".heading .column", ".tabs .column", ".page"].map(left)).size !== 1) fail("toolbar, name, tabs and page don't line up");
+  if (left(".page") !== 0) fail("page is centred");
+  if (root.querySelector('[data-act="switch_now"], [data-act="start_again"]')) fail("buttons the card now carries");
+  if (!root.querySelector('.toolbar [data-act="home"]')) fail("no way back to all rooms");
+  if (root.querySelector("details, .log")) fail("the Log is still there");
+  // The room's Local Warming switch sits beside its name, not among the cards.
+  const toggle = () => root.querySelector('.heading ha-switch[data-control="switch.lounge_control"]');
+  if (!toggle()) fail("no Local Warming switch beside the room's name");
+  if (root.querySelector(".heading .control").textContent.trim()) fail("words beside the switch");
+  if (!(toggle().compareDocumentPosition(root.querySelector(".heading h2")) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("the switch isn't before the name");
+  // A Device card under Events, like Home Assistant's Device info: the AC this room runs,
+  // its model, maker and firmware, and its integration, each a link to its page.
+  const deviceCard = root.querySelector(".page .right .devices");
+  const info = [...(deviceCard?.querySelectorAll(".info") ?? [])].map((line) => line.textContent.trim()).join(" | ");
+  if (info !== "nanoc6-sez60da | by home | Firmware: 1.0.9 (ESPHome 2026.11.1)") fail(`device info ${info}`);
+  const links = [...deviceCard.querySelectorAll('a[data-act="device"]')];
+  const linked = links.map((link) => `${link.getAttribute("href")} ${link.innerText.replace(/\s+/g, " ").trim()}`).join(" | ");
+  if (linked !== "/config/devices/device/acdev Lounge AC The AC this room runs | /config/integrations/integration/esphome ESPHome") fail(`device links ${linked}`);
+  if (deviceCard.textContent.includes("Lounge Room")) fail("the room's own device is shown");
+  went = "";
+  links[0].click();
+  if (went !== "/config/devices/device/acdev") fail(`the AC's device link went to ${went}`);
+  if (toggle().getAttribute("aria-label") !== "Use Local Warming in Lounge Room") fail("the switch doesn't say what it turns on");
+  if (!toggle().checked) fail("the switch is off while Local Warming runs the room");
+  if (root.querySelector(".page [data-control]")) fail("a second switch among the cards");
+  if (root.querySelector(".banner")) fail("a banner while Local Warming is on");
+  // Two fixed columns: the card and why it feels that way, then the AC and events.
+  const leftCol = root.querySelector(".page .left"), right = root.querySelector(".page .right");
+  if (!leftCol?.querySelector("local-warming-room-card") || !leftCol.textContent.includes("Why it feels like 24.6°")) fail("the left column isn't the card and why");
+  const heads2 = [...(right?.querySelectorAll("h2") ?? [])].map((h) => h.textContent.trim()).join("|");
+  if (heads2 !== "Events|Device") fail(`the right column is ${heads2}`);
+  if (innerWidth >= 760 && right.getBoundingClientRect().left <= leftCol.getBoundingClientRect().left) fail("the columns aren't side by side");
+  if (root.querySelector(".sentence, .note")) fail("The AC's card is still there");
+  const keys = [...leftCol.querySelectorAll(".tile .k")].map((k) => k.textContent.trim()).join("|");
+  if (keys !== "Air|Humidity|Fan|Outside lately") fail(`why tiles ${keys}`);
+  const weather = [...leftCol.querySelectorAll(".tile")].at(-1).innerText.replace(/\s+/g, " ").trim();
+  if (weather !== "Outside lately 24.1° Feels 0.4° cooler") fail(`weather tile ${weather}`);
+  if (root.querySelectorAll(".page .event").length !== 5) fail("Overview doesn't show the 5 latest events");
+  const more = root.querySelector('.page [data-act="events"][data-id="lounge"]');
+  if (more?.textContent.trim() !== "View more") fail("no View more under the events");
+  if (more.tagName !== "A" || !more.getAttribute("href")?.endsWith("/room/lounge/events")) fail("View more isn't a link");
+  const look = getComputedStyle(more);
+  if (look.color !== "rgb(255, 152, 0)") fail(`View more is ${look.color}, not orange`);
+  const box = more.getBoundingClientRect(), its = more.closest("ha-card").getBoundingClientRect();
+  if (Math.abs(box.left + box.width / 2 - (its.left + its.width / 2)) > 2) fail("View more isn't centred");
+  went = "";
+  more.click();
+  if (went !== "/local-warming/room/lounge/events") fail(`View more went to ${went}`);
+
+  // A ? beside Why it feels like and Events opens a plain explanation of each.
+  const help = (id) => {
+    const button = root.querySelector(`.page h2 [popovertarget="${id}"]`);
+    const popup = root.getElementById(id);
+    return { button, popup, open: () => popup?.matches(":popover-open") };
+  };
+  for (const [id, heading, says] of [["help-feels", "Why it feels like", "how warm the room feels to a person"], ["help-events", "Events", "who made it"]]) {
+    const { button, popup, open } = help(id);
+    if (!button?.closest("h2").textContent.includes(heading)) fail(`no ? beside ${heading}`);
+    if (!button.getAttribute("aria-label")) fail(`the ? beside ${heading} has no name`);
+    if (!popup?.textContent.includes(says)) fail(`${heading}'s explanation doesn't say ${says}`);
+    button.click();
+    await wait(50);
+    if (!open()) fail(`${heading}'s ? didn't open`);
+    push(); // a status update leaves it open to read
+    await wait(50);
+    if (!open()) fail(`a status update closed ${heading}'s explanation`);
+    popup.querySelector("[popovertargetaction=hide]").click();
+    await wait(50);
+    if (open()) fail(`${heading}'s explanation didn't close`);
+  }
+
+  // A status push updates the card in place, so choices it has open stay open.
+  card.shadowRoot.querySelector('[data-act="open"][data-kind="mode"]')?.click();
+  await wait(50);
+  cooling = false;
+  push();
+  await wait(50);
+  if (root.querySelector(".page local-warming-room-card") !== card) fail("card drawn afresh on a status push");
+  if (!card.shadowRoot.querySelector(".lw-room__choices")) fail("open choices closed by a status push");
+  if (!root.querySelector(".left")?.textContent.includes("Why it feels like 23.2°")) fail("the page didn't follow the status");
+
+  // Off: the switch says so, a banner explains it and turns it back on, and the card stays.
+  inControl = false;
+  push();
+  await wait(50);
+  if (toggle().checked) fail("the switch is on while Local Warming is off");
+  const banner = root.querySelector(".page .banner");
+  if (!banner?.textContent.includes("Local Warming is off in this room. The AC works as normal.")) fail("no banner while Local Warming is off");
+  if (root.querySelector(".page local-warming-room-card") !== card) fail("card drawn afresh when turned off");
+  if (root.querySelector(".left")?.textContent.includes("Outside lately")) fail("recent weather while it isn't used");
+  banner.querySelector('[data-act="control_on"]').click();
+  await wait(50);
+  if (called.at(-1) !== "switch.turn_on switch.lounge_control") fail(`Turn on called ${called.at(-1)}`);
+  if (!toggle().checked) fail("the switch didn't follow Turn on");
+  push(); // a status from before it took effect leaves the switch as asked
+  await wait(50);
+  if (!toggle().checked) fail("a stale status flipped the switch back");
+  inControl = true;
+  push();
+  await wait(50);
+  if (root.querySelector(".banner") || !toggle().checked || toggle().disabled) fail("the room didn't come back on");
+  toggle().checked = false;
+  toggle().dispatchEvent(new Event("change"));
+  await wait(50);
+  if (called.at(-1) !== "switch.turn_off switch.lounge_control") fail(`the switch called ${called.at(-1)}`);
+  push();
+  await wait(50);
+  if (toggle().checked) fail("a stale status flipped the switch back on");
+  inControl = false;
+  push();
+  inControl = true;
+  push();
+  await wait(50);
+
+  // Events: the room's history, newest first, by day, 50 at a time.
+  await go("/room/lounge/events");
+  if (tabs() !== "Overview Events* Settings") fail(`events tabs ${tabs()}`);
+  if (root.querySelector(".heading h2")?.textContent !== "Lounge Room") fail("events tab lost the room name");
+  if (!toggle()?.checked) fail("no switch on the Events tab");
+  // A table: one row a change, under a row for each day, with what the room and AC were doing.
+  const rows = () => root.querySelectorAll(".page table tbody tr.change");
+  if (rows().length !== 50) fail(`first page shows ${rows().length}`);
+  if (root.querySelector(".page table tr.day")?.textContent.trim() !== "Today") fail("events not under days");
+  const heads = [...root.querySelectorAll(".page table thead th")].map((th) => th.textContent.trim()).join("|");
+  if (heads !== "Time|What changed|Target|Feels like|Air|Humidity|Outside|Weather|Room set to|AC") fail(`columns ${heads}`);
+  const cells = [...rows()[0].children].map((td) => td.innerText.replace(/\s+/g, " ").trim());
+  if (cells[1] !== "Set to feel like 22° In Home Assistant" || cells[2] !== "22° → 23°" || cells[6] !== "30°, 40%"
+      || cells[7] !== "+0.4° average 24.1°" || cells[8] !== "Auto, fan Auto" || cells[9] !== "Cool, 22°, fan Low") fail(`first row ${cells.join(" | ")}`);
+  if (left(".page") !== 0 || root.querySelector(".page.narrow")) fail("events table not the full width");
+  root.querySelector('[data-act="older"]')?.click();
+  await wait(100);
+  if (rows().length !== 70) fail("Show older didn't add the rest");
+  if ([...rows()].at(-1).children[6].textContent.trim() !== "–") fail("nothing known shows as something");
+  if (root.querySelector('[data-act="older"]')) fail("Show older with nothing older");
+  // A new change: the list starts again from the newest.
+  const before = asked;
+  push();
+  await wait(100);
+  if (asked !== before) fail("asked for events again with nothing new");
+  history = [{ ...history[0], time: ago(0), text: "Set to feel like 21°" }, ...history];
+  push();
+  await wait(100);
+  if (!rows()[0]?.children[1].textContent.includes("Set to feel like 21°")) fail("a new event didn't show");
+
+  // Settings: the same toolbar and tabs, Save in the footer, the settings at the left.
+  await go("/room/lounge/settings");
+  if (root.querySelector(".heading h2")?.textContent !== "Lounge Room") fail("settings tab lost the room name");
+  if (tabs() !== "Overview Events Settings*") fail(`settings tabs ${tabs()}`);
+  if (!toggle()?.checked) fail("no switch on the Settings tab");
+  if (!root.querySelector('.footer [data-act="save"]')) fail("no Save in the footer");
+  if (!root.querySelector(".page.narrow") || left(".page") !== 0) fail("settings not at the left");
+  went = "";
+  root.querySelector('.toolbar [data-act="home"]').click();
+  if (went !== "/local-warming") fail(`close went to ${went}`);
+
+  await go(leaveOn === "events" ? "/room/lounge/events" : "/room/lounge");
+  document.title = "PASS";
+};
+document.head.append(script);
+</script></body></html>

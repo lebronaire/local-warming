@@ -1,0 +1,36 @@
+{
+  "entity": {
+    "climate": {
+      "thermostat": {
+        "default": "mdi:fire"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:thermostat",
+        "state": {
+          "cool": "mdi:snowflake",
+          "heat": "mdi:fire",
+          "fan_only": "mdi:fan",
+          "cool_soon": "mdi:clock-outline",
+          "heat_soon": "mdi:clock-outline",
+          "manual": "mdi:hand-back-right",
+          "away": "mdi:exit-run",
+          "normal_ac": "mdi:power-plug",
+          "off": "mdi:power",
+          "idle": "mdi:pause",
+          "offline": "mdi:wifi-off",
+          "stopped": "mdi:hand-back-left"
+        }
+      }
+    },
+    "button": {
+      "resume": {
+        "default": "mdi:play"
+      },
+      "switch_now": {
+        "default": "mdi:swap-horizontal"
+      }
+    }
+  }
+}
