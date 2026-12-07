@@ -75,11 +75,11 @@ The 30 seconds after Local Warming sends a command, in which a difference on the
 _Avoid_: grace period, debounce
 
 **Status**:
-What a room's AC is doing, in a word: Cooling, Heating, Fan only, Cooling soon, Heating soon, Idle (Auto, AC resting), Manual, Away, Off, Offline (the AC isn't responding), Stopped (a safety stop) or Disabled (Normal AC). Never whether the room feels right.
+What a room's AC is doing, in a word: Cooling, Heating, Fan only, Cooling soon, Heating soon, Idle (Auto, AC resting), Manual, Away, Off, No reading (no temperature reading for 10 minutes, so the AC is off), Offline (the AC isn't responding), Stopped (a safety stop) or Disabled (Normal AC). Never whether the room feels right.
 _Avoid_: Comfortable, state
 
 **Away**:
-A room whose people are all away, so Local Warming has turned its AC off. Still in Auto; back on when one of them gets home. Worked out afresh at every check, never remembered.
+A room whose people are all away, so Local Warming has turned its AC off. Still in Auto; back on when one of them gets home. A change on the thermostat while they're away ends it; a change seen on the AC doesn't. Worked out afresh at every check, never remembered.
 _Avoid_: vacation, eco, setback
 
 **Room's people**:

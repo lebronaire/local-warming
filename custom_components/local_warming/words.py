@@ -40,6 +40,7 @@ FAN_SPEED_NAMES = {
 STATUS = {
     "offline": "Offline",
     "stopped": "Stopped",
+    "no_reading": "No reading",
     "off": "Off",
     "manual": "Manual",
     "away": "Away",
@@ -72,6 +73,8 @@ def describe_change(record: dict[str, Any], target: str | None = None) -> str:
         return f"fan set to {record['fan_mode']}{where}"
     if change == "away":
         return "AC off because everyone's away"
+    if change == "no_reading":
+        return "AC off because no temperature sensor is sending readings"
     if change == "home":
         return "back to Auto because someone's home"
     if change == "control_off":

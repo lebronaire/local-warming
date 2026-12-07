@@ -127,7 +127,7 @@ Each room gets a thermostat with a fire icon. That is what the family uses, on a
 - **Voice.** "Set the lounge room to 22" sets what the room should feel like.
 - **The remote still works.** A number set on the AC becomes the room's target. A mode or fan speed picked there is kept too.
 - **Manual.** When someone picks a mode or a fan speed, the room shows Manual and Local Warming keeps their choice. Picking Auto gives the room back to Local Warming, with the target where they left it.
-- **Away.** Once everyone a room follows has been out for 5 minutes, its AC goes off. It comes back in Auto when one of them gets home. Turn the AC on while everyone is out and it stays on.
+- **Away.** Once everyone a room follows has been out for 5 minutes, its AC goes off. It comes back in Auto when one of them gets home. Turn a room on from your phone while everyone is out and it stays on. With nobody home to press the remote, a change on the AC itself doesn't count, and the AC goes off again.
 - **Heating soon, Cooling soon.** Going straight from heating to cooling can damage an AC, so Auto waits 5 minutes first. The room card counts down and says why. **Switch now** skips the wait once.
 - **Fan on hot days.** When it is at least 2 °C hotter outside than the room feels, a comfortable room keeps the AC's fan on its lowest speed. It needs an AC with a fan only mode and a weather forecast or outdoor sensor.
 - **Normal AC.** Each room has a Local Warming switch. Turn it off and the thermostat sets the AC directly, like any other. Turn it on again and the room goes back to Auto with its earlier target.
@@ -220,6 +220,7 @@ The status is one of these:
 | Manual | Someone chose the mode or the fan speed |
 | Away | Everyone is out, so the AC is off |
 | Off | The room is off |
+| No reading | No temperature reading for 10 minutes, so the AC is off until one is back |
 | Offline | The AC isn't responding. Local Warming carries on when it's back |
 | Stopped | A safety stop. See below |
 | Disabled | Local Warming is off for the room, and the AC works as normal |
@@ -251,7 +252,7 @@ A house that uses °F gets its own round defaults, such as targets from 60 to 82
 
 Sensors run flat and ACs drop off the Wi-Fi. It happens. Local Warming raises a Home Assistant repair and says what happens next.
 
-- **A room's temperature sensors all stop sending readings.** Local Warming leaves the AC as it is and picks up again once one is back.
+- **A room's temperature sensors all stop sending readings.** Local Warming leaves the AC as it is for 10 minutes, then turns it off. It picks up again once a sensor is back.
 - **The AC stops responding for 10 minutes.** Local Warming carries on when it's back.
 - **Safety stop.** If Local Warming ever changes one AC too often (more than 6 mode changes or 20 commands in 10 minutes), it turns that AC off and stops, to protect it. The room shows Stopped. Check that nothing else is changing the AC, such as an automation or the AC's own schedule, then press **Start again** on the room's card.
 

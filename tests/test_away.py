@@ -116,12 +116,13 @@ async def test_someone_whose_whereabouts_are_unclear_counts_as_home(
     assert fake_ac.hvac_mode == "cool"
 
 
-async def test_a_change_while_everyone_is_away_stands(hass, fake_ac, freezer):
+async def test_a_mode_picked_on_the_thermostat_while_away_stands(
+    hass, fake_ac, freezer
+):
     entry = await start(hass)
     await everyone_leaves(hass, freezer)
     await tick(hass, freezer, 1)
-    fake_ac.remote(hvac_mode="cool")  # a guest turns it on
-    await tick(hass, freezer, 1)
+    await set_mode(hass, "cool")  # someone turns it on from their phone
     room = only(entry)
     assert not room.away
     assert room.mode == "cool"
@@ -132,6 +133,51 @@ async def test_a_change_while_everyone_is_away_stands(hass, fake_ac, freezer):
     assert room.mode == "cool"  # not set back to Auto either
     await everyone_leaves(hass, freezer)
     assert fake_ac.hvac_mode == "off"  # the next time everyone leaves, it goes off
+
+
+async def test_a_change_seen_on_the_ac_while_away_is_nobodys(hass, fake_ac, freezer):
+    """Nobody is home to press the remote, so the AC changed by itself."""
+    entry = await start(hass)
+    await everyone_leaves(hass, freezer)
+    await tick(hass, freezer, 1)
+    events = async_capture_events(hass, EVENT_CHANGE)
+    fake_ac.remote(hvac_mode="cool", target_temperature=20, fan_mode="high")
+    await tick(hass, freezer, 1)
+    room = only(entry)
+    assert room.away
+    assert room.mode == "auto"
+    assert room.fan_mode == "auto"
+    assert room.target == 24
+    assert fake_ac.hvac_mode == "off"  # turned off again
+    assert events == []
+    where(hass, anna="home")
+    await tick(hass, freezer, 1)
+    assert room.target == 24  # what the AC showed never became the target
+
+
+async def test_the_ac_changing_by_itself_in_a_room_turned_on_from_afar_is_put_back(
+    hass, fake_ac, freezer
+):
+    entry = await start(hass)
+    await everyone_leaves(hass, freezer)
+    await set_mode(hass, "cool")
+    await tick(hass, freezer, 1)
+    fake_ac.remote(hvac_mode="off")
+    await tick(hass, freezer, 1)
+    assert only(entry).mode == "cool"
+    assert fake_ac.hvac_mode == "cool"
+
+
+async def test_a_change_on_the_ac_just_after_everyone_left_is_a_persons(
+    hass, fake_ac, freezer
+):
+    """Someone turning the AC off on their way out, before the wait is over."""
+    entry = await start(hass)
+    where(hass, anna="not_home", ben="not_home")
+    await tick(hass, freezer, 1)
+    fake_ac.remote(hvac_mode="off")
+    await tick(hass, freezer, 1)
+    assert only(entry).mode == "off"
 
 
 async def test_a_target_change_while_away_turns_the_room_back_on(

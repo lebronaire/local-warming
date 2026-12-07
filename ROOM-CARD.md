@@ -31,7 +31,7 @@ Colours, one per status:
 | `--lw-color-fan-only` | Fan only | `#14b8a6` |
 | `--lw-color-manual` | Manual | `#e5458c` |
 | `--lw-color-away` | Away | `#8b5cf6` |
-| `--lw-color-offline` | Offline and Stopped | `#f5a524` |
+| `--lw-color-offline` | Offline, Stopped and No reading | `#f5a524` |
 | `--lw-color-quiet` | Off, Idle and Disabled, unless set below | `#8a8a8a` |
 | `--lw-color-off`, `--lw-color-idle`, `--lw-color-normal-ac` | Off, Idle, Disabled, one at a time | `--lw-color-quiet` |
 
@@ -81,7 +81,7 @@ The card and its variations:
 | Class | When |
 |---|---|
 | `lw-room` | Always |
-| `lw-room--cool`, `--heat`, `--fan-only`, `--cool-soon`, `--heat-soon`, `--manual`, `--away`, `--off`, `--idle`, `--offline`, `--stopped`, `--normal-ac` | The room's status. `normal-ac` is Disabled: Local Warming is off for the room |
+| `lw-room--cool`, `--heat`, `--fan-only`, `--cool-soon`, `--heat-soon`, `--manual`, `--away`, `--off`, `--idle`, `--offline`, `--stopped`, `--no-reading`, `--normal-ac` | The room's status. `no-reading` is a room with no temperature reading for 10 minutes. `normal-ac` is Disabled: Local Warming is off for the room |
 | `lw-room--tone-lively`, `--tone-quiet`, `--tone-alert` | How loud the card is. Lively: the AC is working, or someone chose the mode. Quiet: the AC is resting. Alert: the AC needs a look |
 | `lw-room--disabled` | Local Warming is off for the room |
 
@@ -107,7 +107,7 @@ The pieces, top to bottom:
 | `lw-room__range` | The comfortable-range bar |
 | `lw-room__range-band` | The comfortable range on the bar |
 | `lw-room__range-dot` | Where it feels like now |
-| `lw-room__offline` | The message while the AC isn't responding |
+| `lw-room__offline` | The message while the AC isn't responding, or while the room has no temperature reading |
 | `lw-room__stopped` | The message after a safety stop, with Start again beside it |
 | `lw-room__message` | "Loading…", or a note when the card can't find its room |
 
@@ -122,6 +122,6 @@ local-warming-room-card[state="heat"]::part(feels-like) { font-style: italic; }
 local-warming-room-card[tone="quiet"] { opacity: .8; }
 ```
 
-`state` is one of `cool`, `heat`, `fan_only`, `cool_soon`, `heat_soon`, `manual`, `away`, `off`, `idle`, `offline`, `stopped` or `normal_ac`. `tone` is `lively`, `quiet` or `alert`.
+`state` is one of `cool`, `heat`, `fan_only`, `cool_soon`, `heat_soon`, `manual`, `away`, `off`, `idle`, `offline`, `stopped`, `no_reading` or `normal_ac`. `tone` is `lively`, `quiet` or `alert`.
 
 All of these names are a promise: they won't change without a note in the release.

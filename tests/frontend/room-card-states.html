@@ -46,6 +46,7 @@ const states = [
   ["Off", { ...base, state: "off", status: "Off", ac: off }, hass("off")],
   ["Stopped", { ...base, state: "stopped", status: "Stopped", ac: off, resume_entity: "button.r" }, hass("auto")],
   ["Offline", { ...base, state: "offline", status: "Offline", ac: { available: false } }, hass("auto")],
+  ["No reading", { ...base, state: "no_reading", status: "No reading", feels_like: null, scale: null, ac: off }, hass("auto")],
   ["Disabled", { ...base, state: "normal_ac", status: "Disabled", in_control: false }, hass("cool")],
 ];
 for (const width of [400, 380, 240]) {

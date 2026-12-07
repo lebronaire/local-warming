@@ -36,7 +36,7 @@ const STATE_ICONS = {
   cool: "snowflake", heat: "fire", fan_only: "fan", manual: "hand-back-right",
   cool_soon: "clock-outline", heat_soon: "clock-outline",
   away: "exit-run", normal_ac: "power-plug", off: "power", idle: "pause", offline: "wifi-off",
-  stopped: "hand-back-left",
+  stopped: "hand-back-left", no_reading: "thermometer-off",
 };
 // How loud the card is: lively while the AC works,
 // quiet when Local Warming has stepped back, alert when the AC needs someone to look.
@@ -44,7 +44,7 @@ const STATE_TONES = {
   cool: "lively", heat: "lively", fan_only: "lively", manual: "lively",
   cool_soon: "lively", heat_soon: "lively",
   away: "quiet", normal_ac: "quiet", off: "quiet", idle: "quiet",
-  offline: "alert", stopped: "alert",
+  offline: "alert", stopped: "alert", no_reading: "alert",
 };
 
 // Class names follow BEM: the block is lw-room, its pieces are lw-room__piece, and
@@ -74,7 +74,7 @@ const STYLE = `
   .lw-room--fan-only { --lw-room-accent: var(--lw-color-fan-only, #14b8a6); }
   .lw-room--manual { --lw-room-accent: var(--lw-color-manual, #e5458c); }
   .lw-room--away { --lw-room-accent: var(--lw-color-away, #8b5cf6); }
-  .lw-room--offline, .lw-room--stopped { --lw-room-accent: var(--lw-color-offline, #f5a524); }
+  .lw-room--offline, .lw-room--stopped, .lw-room--no-reading { --lw-room-accent: var(--lw-color-offline, #f5a524); }
   .lw-room--off { --lw-room-accent: var(--lw-color-off, var(--lw-color-quiet, #8a8a8a)); }
   .lw-room--idle { --lw-room-accent: var(--lw-color-idle, var(--lw-color-quiet, #8a8a8a)); }
   .lw-room--normal-ac { --lw-room-accent: var(--lw-color-normal-ac, var(--lw-color-quiet, #8a8a8a)); }
@@ -320,7 +320,7 @@ class LocalWarmingRoomCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
       <ha-card class="${classes.join(" ")}" part="card" role="group" aria-label="${esc(room.name)}">
         ${this._header(room)}
-        ${!room.in_control ? "" : !room.ac.available ? this._offline() : room.state === "stopped" ? this._stopped(room) : this._body(room)}
+        ${!room.in_control ? "" : !room.ac.available ? this._offline() : room.state === "stopped" ? this._stopped(room) : room.state === "no_reading" ? this._noReading() : this._body(room)}
       </ha-card>`;
     // Home Assistant's ha-card draws itself a moment after it is made, and until it
     // has, nothing in it has a size to measure.
@@ -537,6 +537,12 @@ class LocalWarmingRoomCard extends HTMLElement {
   _offline() {
     return `<div class="lw-room__offline" part="offline">${icon("wifi-off", "offline-icon")}
         <span>The AC isn't responding.<br>Local Warming carries on when it's back.</span></div>`;
+  }
+
+  // No temperature reading for 10 minutes: why the AC is off, and what comes next.
+  _noReading() {
+    return `<div class="lw-room__offline" part="offline">${icon("thermometer-off", "offline-icon")}
+        <span>No temperature reading, so the AC is off.<br>Local Warming carries on when a sensor is back.</span></div>`;
   }
 
   // Counts the wait down, only while one is showing.

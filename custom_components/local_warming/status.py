@@ -234,6 +234,8 @@ def room_state(room: RoomRunner) -> str:
         return "off"
     if room.away:
         return "away"
+    if room.no_reading:
+        return "no_reading"
     if room.manual:
         return "manual"
     if room.decision and room.decision.waiting_for:

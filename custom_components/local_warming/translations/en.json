@@ -26,6 +26,7 @@
         "state": {
           "offline": "Offline",
           "stopped": "Stopped",
+          "no_reading": "No reading",
           "off": "Off",
           "manual": "Manual",
           "away": "Away",
@@ -56,7 +57,7 @@
   "issues": {
     "no_room_temperature": {
       "title": "{room}: waiting for a temperature reading",
-      "description": "None of the temperature sensors for {room} are sending readings, so Local Warming is leaving its AC as it is. If a sensor is off or out of battery, Local Warming picks up again once it's back. You can also choose different sensors in the room's settings."
+      "description": "None of the temperature sensors for {room} are sending readings, so Local Warming is leaving its AC as it is. After 10 minutes with no reading it turns the AC off. If a sensor is off or out of battery, Local Warming picks up again once it's back. You can also choose different sensors in the room's settings."
     },
     "ac_unavailable": {
       "title": "{room}: air conditioner not responding",

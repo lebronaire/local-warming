@@ -11,6 +11,7 @@ from custom_components.local_warming import words
         ("resume", "resumed"),
         ("away", "AC off because everyone's away"),
         ("home", "back to Auto because someone's home"),
+        ("no_reading", "AC off because no temperature sensor is sending readings"),
         ("switch_now", "switched now, without the wait that protects the AC"),
         ("control_off", "Local Warming turned off, so the AC works like a normal AC"),
         ("control_on", "Local Warming turned back on"),

@@ -44,6 +44,7 @@ def room(**changes):
         "fan_mode": "auto",
         "manual": False,
         "away": False,
+        "no_reading": False,
         "in_control": True,
         "feels_like": 22.1,
         "room_temperature": 22.4,
@@ -402,6 +403,16 @@ async def test_a_stopped_room_says_so_and_how_to_start_again(hass: HomeAssistant
     result = status(hass, safety_stop_at=NOW, decision=None)
     assert result["state"] == "stopped"
     assert result["status"] == "Stopped"
+
+
+async def test_a_room_with_no_reading_says_so(hass: HomeAssistant):
+    result = status(hass, no_reading=True, manual=True, feels_like=None)
+    assert result["state"] == "no_reading"
+    assert result["status"] == "No reading"
+
+
+async def test_away_shows_before_no_reading(hass: HomeAssistant):
+    assert status(hass, no_reading=True, away=True)["state"] == "away"
 
 
 async def test_an_offline_ac_shows_before_a_stop(hass: HomeAssistant):

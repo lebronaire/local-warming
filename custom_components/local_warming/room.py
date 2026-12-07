@@ -78,6 +78,9 @@ RETRY_AFTER = timedelta(minutes=1)  # a command the AC didn't take is tried agai
 TEMPERATURE_MATTERS = 0.1  # °C
 HUMIDITY_MATTERS = 1.0  # %
 AC_UNAVAILABLE_REPAIR_AFTER = timedelta(minutes=10)
+# A room with no temperature reading for this long has its AC turned off: nothing
+# says it should be on. Shorter gaps, and restarts, leave the AC as it is.
+NO_READING_OFF_AFTER = timedelta(minutes=10)
 LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 CONTROLLED_MODES = ("heat", "cool", "fan_only")
 FAN_AUTO = "auto"
@@ -233,6 +236,9 @@ class RoomRunner:
         self.decision: controller.Decision | None = None
         self.ac_available = False
         self._ac_unavailable_since: datetime | None = None
+        # Since when the room has had no temperature reading. Not kept over a
+        # restart, when sensors take a moment to report: the time starts again.
+        self._no_reading_since: datetime | None = None
         self.checks = 0
         self.next_check: datetime | None = None
 
@@ -329,6 +335,12 @@ class RoomRunner:
     @property
     def shift(self) -> float:
         return self.snapshot.shift
+
+    @property
+    def no_reading(self) -> bool:
+        """No temperature reading for long enough that the AC is turned off."""
+        since = self._no_reading_since
+        return since is not None and self.snapshot.time - since >= NO_READING_OFF_AFTER
 
     @property
     def manual(self) -> bool:
@@ -513,6 +525,8 @@ class RoomRunner:
             )
         if self._ac_unavailable_since is not None:
             due.append(self._ac_unavailable_since + AC_UNAVAILABLE_REPAIR_AFTER)
+        if self.in_control and self._no_reading_since is not None:
+            due.append(self._no_reading_since + NO_READING_OFF_AFTER)
         if self._send_failed:
             due.append(now + RETRY_AFTER)
         if self._off_due is not None:
@@ -543,10 +557,14 @@ class RoomRunner:
             self.checks += 1
             self.decision = None
             self._send_failed = False
-            # Without a room temperature the AC is left as it is.
             self._issue("no_room_temperature", seen.room_temperature is None)
-            self._note_ac(seen)
+            if seen.room_temperature is not None:
+                self._no_reading_since = None
+            elif self._no_reading_since is None:
+                self._no_reading_since = now
+            # People first: with everyone away, a change on the AC is nobody's.
             self._note_people(seen)
+            self._note_ac(seen)
             if self.in_control:
                 self._work_out_away(seen)
                 if self.ac_available and self.safety_stop_at is None:
@@ -641,16 +659,22 @@ class RoomRunner:
         elif self.everyone_away_since is None:
             self.everyone_away_since = seen.people_moved  # when the last one left
 
+    def _everyone_gone(self, now: datetime) -> bool:
+        """Whether all the room's people have been away long enough to count."""
+        since = self.everyone_away_since
+        return since is not None and now - since >= timedelta(
+            minutes=self.settings["away_after"]
+        )
+
     def _work_out_away(self, seen: Snapshot) -> None:
         """Away, worked out afresh from where people are and what they chose.
 
         Away whenever everyone has been away long enough, the room isn't Off and nobody
-        changed its target or mode since they left.
+        changed its target or mode on the thermostat since they left.
         """
         since = self.everyone_away_since
         away = (
-            since is not None
-            and seen.time - since >= timedelta(minutes=self.settings["away_after"])
+            self._everyone_gone(seen.time)
             and self.mode != "off"
             and (self.person_change_at is None or self.person_change_at <= since)
         )
@@ -674,6 +698,11 @@ class RoomRunner:
                 await self._send(controller.Decision(mode="off"), seen)
         elif seen.feels_like is not None and self.target is not None:
             await self._control(seen)
+        elif self.no_reading and seen.ac.state != "off":
+            # Until then the AC is left as it is.
+            await self._send(controller.Decision(mode="off"), seen)
+            if self.ac_state.state == "off":
+                self._record("no_reading", None, source="local_warming")
 
     async def _control(self, seen: Snapshot) -> None:
         fan_speeds = seen.fan_speeds
@@ -934,6 +963,11 @@ class RoomRunner:
         if now - self.sent_at < controller.SETTLING_TIME:
             # Not a person's change, but where the AC ended up: later checks compare
             # with this, not with what was sent.
+            self._take_baseline(ac)
+            return
+        if self._everyone_gone(now):
+            # Nobody is home to use the remote, so the AC changed by itself: not a
+            # person's change. The same check puts it right, as after it was unavailable.
             self._take_baseline(ac)
             return
         sent = self.last_sent
