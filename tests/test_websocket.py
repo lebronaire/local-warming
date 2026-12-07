@@ -45,7 +45,10 @@ class Panel:
         if self.client is None:
             self.client = await self.connect(self.hass)
         await self.client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **fields})
-        return await self.client.receive_json()
+        reply = await self.client.receive_json()
+        # A save reloads the house after replying; let that finish before the next command.
+        await self.hass.async_block_till_done()
+        return reply
 
     async def event(self, timeout: float | None = None):
         return (await self.client.receive_json(timeout=timeout))["event"]
