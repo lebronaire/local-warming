@@ -12,7 +12,13 @@
 <p align="center">
   <a href="https://github.com/hacs/integration"><img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge"></a>
   <a href="https://github.com/lebronaire/local-warming/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/lebronaire/local-warming?include_prereleases&style=for-the-badge"></a>
+  <a href="https://github.com/lebronaire/local-warming/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/lebronaire/local-warming/ci.yml?branch=main&label=tests&style=for-the-badge"></a>
+  <img alt="Test coverage: 100%" src="https://img.shields.io/badge/coverage-100%25-brightgreen?style=for-the-badge">
   <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/github/license/lebronaire/local-warming?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img alt="The Rooms tab of the Local Warming panel with four rooms: one cooling, one on fan only and two Away because everyone is out." width="720" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/panel-rooms.png">
 </p>
 
 Your AC holds the air at a number. Whether that number is comfortable depends on the day: 22 is sticky when it's humid and a bit fresh after a hot week. So someone picks up the remote. Then someone else does.
@@ -22,18 +28,15 @@ Local Warming is a Home Assistant integration that holds what a room *feels like
 It's free and runs entirely on your own Home Assistant. The family doesn't have to learn anything new.
 
 <p align="center">
-  <img alt="The Local Warming room card for a room that is cooling: it feels like 21.7 at 70% humidity, the target is 21, and a green band shows the comfortable range." width="420" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-card.png">
+  <img alt="One target of 22 on three different days. After a cold, dry week the air is held at 20.7 °C. In a mild week it is held at 22 °C. After a hot, sticky week it is held at 23.1 °C. All three feel like 22." width="780" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/feels-like.svg">
 </p>
 
 ## Why you might like it
 
 - **One number that means comfortable.** Set 22 and the room feels like 22, on a dry winter night and on a muggy summer afternoon.
-- **Fewer trips to the remote.** Local Warming makes the small adjustments people usually make by hand.
-- **Nothing for the family to learn.** They use the thermostat card or the voice assistant they already use, kids included.
+- **Nothing for the family to learn.** They use the thermostat card or the voice assistant they already use, kids included. Any thermostat card works.
 - **The remote still wins.** Press 20 on the remote and the room's target becomes 20. Local Warming never changes a person's choice back.
-- **A calmer AC.** It rests while the room is comfortable and gets few commands, which means fewer beeps and less stopping and starting for the compressor.
-- **No cooling an empty house.** The AC goes off when everyone is out and comes back when someone gets home.
-- **Your dashboard, your way.** Any thermostat card works, Bubble Card included. There's a room card in the box too, if you want it.
+- **A calmer AC.** It rests while the room is comfortable and goes off when everyone is out. It gets few commands, which means fewer beeps and less stopping and starting for the compressor.
 - **Nothing leaves the house.** No cloud service and no account.
 
 ## How it knows what a room feels like
@@ -111,10 +114,6 @@ Optional, and worth having:
 
 Repeat steps 3 to 5 for each room. Every room follows the house's settings until you change one for that room.
 
-<p align="center">
-  <img alt="The Rooms tab of the Local Warming panel with four rooms: one cooling, one on fan only and two Away because everyone is out." width="720" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/panel-rooms.png">
-</p>
-
 ## Everyday use
 
 Each room gets a thermostat with a fire icon. That is what the family uses, on any thermostat card or by voice. Its temperature is what the room feels like, and the number they set is what it should feel like.
@@ -134,6 +133,10 @@ Each room gets a thermostat with a fire icon. That is what the family uses, on a
 - **Normal AC.** Each room has a Local Warming switch. Turn it off and the thermostat sets the AC directly, like any other. Turn it on again and the room goes back to Auto with its earlier target.
 
 Curious why a room feels the way it does? Each room's page in the panel breaks it down: air, humidity, fan and the weather lately. It also lists every change and who made it, which settles a surprising number of arguments.
+
+<p align="center">
+  <img alt="A room's page in the Local Warming panel. The room is idle and feels like 20.4. Four tiles show why: air 20.5, humidity 45%, fan Low, and outside lately 20.5, which makes it feel 0.1 cooler." width="440" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-page.png">
+</p>
 
 ## Use your own cards
 
@@ -175,6 +178,10 @@ Each room also has sensors and buttons, so your own cards can show everything th
 
 Local Warming's own card shows one room at a glance: what the AC is doing, what the room feels like, the target with − and +, and the comfortable range as a green band. Tap the mode or the fan speed to change it. The card takes its colour from what the AC is doing, so a dashboard of rooms reads from across the kitchen.
 
+<p align="center">
+  <img alt="The Local Warming room card for a room that is cooling: it feels like 21.7 at 70% humidity, the target is 21, and a green band shows the comfortable range." width="420" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-card.png">
+</p>
+
 Edit a dashboard, add a card and search for **Local Warming room**. Pick the room.
 
 In YAML:
@@ -188,129 +195,7 @@ entity: climate.lounge_room
 
 ## Make the room card yours
 
-The card is built to be restyled without touching its file. There are three ways in, lightest first. Use the lightest one that does the job.
-
-### 1. Theme variables
-
-Every colour and size is a CSS variable with a default. Set one in your Home Assistant theme and every room card follows. Nothing extra to install.
-
-```yaml
-my-theme:
-  lw-color-cool: "#0077b6"
-  lw-color-heat: "#d00000"
-  lw-room-feels-like-size: 64px
-  lw-room-tint: 12%
-```
-
-The card also uses your theme's own text colours, card background and `ha-card` styling, so it matches the rest of the dashboard before you change anything.
-
-<details>
-<summary>All the variables</summary>
-
-Colours, one per status:
-
-| Variable | Status | Default |
-|---|---|---|
-| `--lw-color-comfortable` | The comfortable range on the bar | `#22b35e` |
-| `--lw-color-cool` | Cooling, Cooling soon | `#1e8cf5` |
-| `--lw-color-heat` | Heating, Heating soon | `#f2622b` |
-| `--lw-color-fan-only` | Fan only | `#14b8a6` |
-| `--lw-color-manual` | Manual | `#e5458c` |
-| `--lw-color-away` | Away | `#8b5cf6` |
-| `--lw-color-offline` | Offline and Stopped | `#f5a524` |
-| `--lw-color-quiet` | Off, Idle and Disabled, unless set below | `#8a8a8a` |
-| `--lw-color-off`, `--lw-color-idle`, `--lw-color-normal-ac` | Off, Idle, Disabled, one at a time | `--lw-color-quiet` |
-
-Sizes and the rest:
-
-| Variable | What it changes | Default |
-|---|---|---|
-| `--lw-room-padding` | Space inside the card | `12px` |
-| `--lw-room-gap` | Space between the card's rows | `8px` |
-| `--lw-room-feels-like-size` | The feels-like number | `40px` |
-| `--lw-room-status-size` | The status, the card's heading | `17px` |
-| `--lw-room-target-size` | The target number | `20px` |
-| `--lw-room-tint` | How much of the status colour washes the card's background | `20%` |
-| `--lw-room-background` | The card's background, before the colour washes over it | the theme's card background |
-| `--lw-room-text-color` | The card's text | the theme's main text colour |
-| `--lw-room-status-text-color` | Text on the chosen mode or fan speed | `#fff` |
-| `--lw-room-muted-color` | Quieter text | the theme's secondary text colour |
-| `--lw-room-raised-color` | Background of buttons and the range bar | a faint tint of the text colour |
-
-If the card's text is hard to read on a dashboard, the theme's card background and text colour don't go together. Set `--lw-room-background`, `--lw-room-text-color` and `--lw-room-muted-color` in that theme.
-
-</details>
-
-### 2. Class names, with card-mod
-
-For anything a variable doesn't cover, every piece of the card has its own class. With [card-mod](https://github.com/thomasloven/lovelace-card-mod) installed:
-
-```yaml
-type: custom:local-warming-room-card
-entity: climate.lounge_room
-card_mod:
-  style: |
-    .lw-room__range { display: none; }
-    .lw-room__status { text-transform: uppercase; letter-spacing: .08em; }
-    .lw-room--cool .lw-room__feels-like { font-weight: 700; }
-```
-
-That hides the comfortable range, puts the status in capitals, and makes the number bold while the room is cooling.
-
-The names follow one pattern. `lw-room` is the card, `lw-room__piece` is one piece of it, and `lw-room--variation` is the card in a particular state. Inside the card, `--lw-room-accent` holds the colour for the room's current status, ready to use in your own rules.
-
-<details>
-<summary>All the class names</summary>
-
-The card and its variations:
-
-| Class | When |
-|---|---|
-| `lw-room` | Always |
-| `lw-room--cool`, `--heat`, `--fan-only`, `--cool-soon`, `--heat-soon`, `--manual`, `--away`, `--off`, `--idle`, `--offline`, `--stopped`, `--normal-ac` | The room's status. `normal-ac` is Disabled: Local Warming is off for the room |
-| `lw-room--tone-lively`, `--tone-quiet`, `--tone-alert` | How loud the card is. Lively: the AC is working, or someone chose the mode. Quiet: the AC is resting. Alert: the AC needs a look |
-| `lw-room--disabled` | Local Warming is off for the room |
-
-The pieces, top to bottom:
-
-| Class | What it is |
-|---|---|
-| `lw-room__header` | The top row: status, mode and fan, or the choices while they are open |
-| `lw-room__status` | The status, sized as the card's heading. `lw-room__status-icon` is its icon and `lw-room__status-text` its words |
-| `lw-room__wait` | The status during the wait between heating and cooling |
-| `lw-room__countdown` | The time left in that wait |
-| `lw-room__details` | Mode, fan and Switch now, on the right of the top row |
-| `lw-room__detail` | One detail: `lw-room__detail--mode`, `--fan`, `--humidity` |
-| `lw-room__action` | The Switch now button |
-| `lw-room__choices` | The choices for mode or fan speed: `lw-room__choices--mode`, `--fan` |
-| `lw-room__choice` | One choice. `lw-room__choice--chosen` is the room's own |
-| `lw-room__close` | Closes the choices without picking |
-| `lw-room__readout` | The row with feels-like, humidity and the target |
-| `lw-room__feels-like` | The feels-like number |
-| `lw-room__target` | The target and its two buttons |
-| `lw-room__target-value` | The target number |
-| `lw-room__step` | A − or + button: `lw-room__step--down`, `lw-room__step--up` |
-| `lw-room__range` | The comfortable-range bar |
-| `lw-room__range-band` | The comfortable range on the bar |
-| `lw-room__range-dot` | Where it feels like now |
-| `lw-room__offline` | The message while the AC isn't responding |
-| `lw-room__stopped` | The message after a safety stop, with Start again beside it |
-| `lw-room__message` | "Loading…", or a note when the card can't find its room |
-
-</details>
-
-### 3. Parts and attributes, from your own CSS
-
-For people who write their own dashboard code. Every piece is also a CSS `part`, named like its class without the `lw-room__` prefix, and the card carries the room's status and tone as attributes:
-
-```css
-local-warming-room-card[state="heat"]::part(feels-like) { font-style: italic; }
-local-warming-room-card[tone="quiet"] { opacity: .8; }
-```
-
-`state` is one of `cool`, `heat`, `fan_only`, `cool_soon`, `heat_soon`, `manual`, `away`, `off`, `idle`, `offline`, `stopped` or `normal_ac`. `tone` is `lively`, `quiet` or `alert`.
-
-All of these names are a promise: they won't change without a note in the release.
+The card takes its colours from your Home Assistant theme, and every colour and size can be changed without touching its file. Theme variables, class names for card-mod and CSS parts are all listed in [ROOM-CARD.md](ROOM-CARD.md).
 
 ## What each room gets
 

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title id="t">One target, three different weeks</title>
+<desc id="d">A target of 22 on three different weeks. After a cold, dry week the air is held at 20.7 °C. In a mild week it is held at 22 °C. After a hot, sticky week it is held at 23.1 °C. All three feel like 22.</desc>
+<rect width="900" height="430" rx="20" fill="#111318"/>
+<text x="450" y="52" text-anchor="middle" fill="#ffffff" font-size="24" font-weight="600">One target, three different weeks</text>
+<text x="450" y="80" text-anchor="middle" fill="#9aa0aa" font-size="15">The room is set to feel like 22 each time. Local Warming holds the air where that is true.</text>
+<g>
+<rect x="25" y="108" width="270" height="296" rx="16" fill="#1d2027"/>
+<text x="160" y="146" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="600">After a cold, dry week</text>
+<text x="160" y="172" text-anchor="middle" fill="#9aa0aa" font-size="14">Outside lately 10° · Humidity 35%</text>
+<text x="160" y="222" text-anchor="middle" fill="#9aa0aa" font-size="14">Feels like</text>
+<text x="160" y="272" text-anchor="middle" fill="#ffffff" font-size="50" font-weight="300">22°</text>
+<rect x="60" y="306" width="200" height="8" rx="4" fill="#2e323b"/>
+<rect x="159.0" y="300" width="2" height="20" fill="#6b717c"/>
+<circle cx="116.7" cy="310" r="9" fill="#1e8cf5" stroke="#1d2027" stroke-width="3"/>
+<text x="60" y="340" text-anchor="middle" fill="#6b717c" font-size="12">19°</text>
+<text x="160.0" y="340" text-anchor="middle" fill="#6b717c" font-size="12">22°</text>
+<text x="260" y="340" text-anchor="middle" fill="#6b717c" font-size="12">25°</text>
+<text x="160" y="380" text-anchor="middle" fill="#9aa0aa" font-size="15">Air held at <tspan fill="#1e8cf5" font-weight="700" font-size="19">20.7 °C</tspan></text>
+</g>
+<g>
+<rect x="315" y="108" width="270" height="296" rx="16" fill="#1d2027"/>
+<text x="450" y="146" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="600">In a mild week</text>
+<text x="450" y="172" text-anchor="middle" fill="#9aa0aa" font-size="14">Outside lately 20° · Humidity 50%</text>
+<text x="450" y="222" text-anchor="middle" fill="#9aa0aa" font-size="14">Feels like</text>
+<text x="450" y="272" text-anchor="middle" fill="#ffffff" font-size="50" font-weight="300">22°</text>
+<rect x="350" y="306" width="200" height="8" rx="4" fill="#2e323b"/>
+<rect x="449.0" y="300" width="2" height="20" fill="#6b717c"/>
+<circle cx="450.0" cy="310" r="9" fill="#22b35e" stroke="#1d2027" stroke-width="3"/>
+<text x="350" y="340" text-anchor="middle" fill="#6b717c" font-size="12">19°</text>
+<text x="450.0" y="340" text-anchor="middle" fill="#6b717c" font-size="12">22°</text>
+<text x="550" y="340" text-anchor="middle" fill="#6b717c" font-size="12">25°</text>
+<text x="450" y="380" text-anchor="middle" fill="#9aa0aa" font-size="15">Air held at <tspan fill="#22b35e" font-weight="700" font-size="19">22.0 °C</tspan></text>
+</g>
+<g>
+<rect x="605" y="108" width="270" height="296" rx="16" fill="#1d2027"/>
+<text x="740" y="146" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="600">After a hot, sticky week</text>
+<text x="740" y="172" text-anchor="middle" fill="#9aa0aa" font-size="14">Outside lately 30° · Humidity 70%</text>
+<text x="740" y="222" text-anchor="middle" fill="#9aa0aa" font-size="14">Feels like</text>
+<text x="740" y="272" text-anchor="middle" fill="#ffffff" font-size="50" font-weight="300">22°</text>
+<rect x="640" y="306" width="200" height="8" rx="4" fill="#2e323b"/>
+<rect x="739.0" y="300" width="2" height="20" fill="#6b717c"/>
+<circle cx="776.7" cy="310" r="9" fill="#f2622b" stroke="#1d2027" stroke-width="3"/>
+<text x="640" y="340" text-anchor="middle" fill="#6b717c" font-size="12">19°</text>
+<text x="740.0" y="340" text-anchor="middle" fill="#6b717c" font-size="12">22°</text>
+<text x="840" y="340" text-anchor="middle" fill="#6b717c" font-size="12">25°</text>
+<text x="740" y="380" text-anchor="middle" fill="#9aa0aa" font-size="15">Air held at <tspan fill="#f2622b" font-weight="700" font-size="19">23.1 °C</tspan></text>
+</g>
+</svg>
