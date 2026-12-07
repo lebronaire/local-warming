@@ -99,7 +99,7 @@ async def test_the_fan_doesnt_move_the_feels_like_people_see(hass, fake_ac):
     on_lowest = comfort.feels_like(23.7, 65, 0.1, 0.7, 1.1, 0.0)
     assert room.feels_like == on_lowest
     assert thermostat(hass).attributes["current_temperature"] == round(on_lowest, 1)
-    feels = hass.states.get("sensor.living_room_feels_like")
+    feels = hass.states.get("sensor.living_room_local_warming_feels_like")
     assert float(feels.state) == round(on_lowest, 2)
 
 

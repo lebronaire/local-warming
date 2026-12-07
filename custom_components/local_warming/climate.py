@@ -38,7 +38,7 @@ class Thermostat(RoomEntity, ClimateEntity):
 
     With Local Warming off for the room, it shows and sets the AC as it is."""
 
-    _attr_name = None  # named after the room
+    _attr_name = None  # named after the room's device
     _attr_translation_key = "thermostat"
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = (

@@ -61,7 +61,7 @@ For anything a variable doesn't cover, every piece of the card has its own class
 
 ```yaml
 type: custom:local-warming-room-card
-entity: climate.lounge_room
+entity: climate.lounge_room_local_warming
 card_mod:
   style: |
     .lw-room__range { display: none; }

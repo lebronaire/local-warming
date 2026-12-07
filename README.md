@@ -148,7 +148,7 @@ Home Assistant's own thermostat card:
 
 ```yaml
 type: thermostat
-entity: climate.lounge_room
+entity: climate.lounge_room_local_warming
 ```
 
 [Bubble Card](https://github.com/Clooos/bubble-card):
@@ -156,14 +156,14 @@ entity: climate.lounge_room
 ```yaml
 type: custom:bubble-card
 card_type: climate
-entity: climate.lounge_room
+entity: climate.lounge_room_local_warming
 ```
 
 [Mushroom](https://github.com/piitaya/lovelace-mushroom):
 
 ```yaml
 type: custom:mushroom-climate-card
-entity: climate.lounge_room
+entity: climate.lounge_room_local_warming
 ```
 
 On any of them, the current temperature is what the room feels like and the target is what it should feel like. Modes and fan speeds work as they always do.
@@ -188,7 +188,7 @@ In YAML:
 
 ```yaml
 type: custom:local-warming-room-card
-entity: climate.lounge_room
+entity: climate.lounge_room_local_warming
 ```
 
 `entity` is the room's Local Warming thermostat. It is the only setting. The card doesn't show the room's name, so put it under a heading.
@@ -206,7 +206,7 @@ The card takes its colours from your Home Assistant theme, and every colour and 
 | Feels like | What the room feels like |
 | Outdoor adjustment | How much recent weather is changing the number |
 | Status | What the AC is doing, in a word |
-| Local Warming (switch) | Local Warming on or off for the room |
+| Enabled (switch) | Local Warming on or off for the room |
 | Resume (button) | Gives the room back to Local Warming: mode and fan to Auto |
 | Switch now (button) | Skips the wait between heating and cooling, once |
 

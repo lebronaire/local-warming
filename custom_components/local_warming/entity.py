@@ -17,7 +17,9 @@ class RoomEntity(Entity):
         self.room = room
         self._attr_unique_id = f"{room.room_id}_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, room.room_id)}, name=room.name
+            identifiers={(DOMAIN, room.room_id)},
+            # An AC is often named after its room, so the device says whose it is.
+            name=f"{room.name} Local Warming",
         )
 
     async def async_added_to_hass(self) -> None:

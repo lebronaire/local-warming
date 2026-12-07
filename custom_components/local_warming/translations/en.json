@@ -41,7 +41,7 @@
     },
     "switch": {
       "control": {
-        "name": "Local Warming"
+        "name": "Enabled"
       }
     },
     "button": {

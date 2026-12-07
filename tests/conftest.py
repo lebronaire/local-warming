@@ -51,11 +51,11 @@ OUTDOOR = "sensor.outdoor_temperature"
 OUTDOOR_HUMIDITY = "sensor.outdoor_humidity"
 FAKE = "fake"
 # The one room's own entities.
-THERMOSTAT = "climate.living_room"
-STATUS = "sensor.living_room_status"
-CONTROL = "switch.living_room_local_warming"
-RESUME = "button.living_room_resume"
-SWITCH_NOW = "button.living_room_switch_now"
+THERMOSTAT = "climate.living_room_local_warming"
+STATUS = "sensor.living_room_local_warming_status"
+CONTROL = "switch.living_room_local_warming_enabled"
+RESUME = "button.living_room_local_warming_resume"
+SWITCH_NOW = "button.living_room_local_warming_switch_now"
 # Room overrides for a bedroom where the AC's fan reaches people strongly.
 STRONG_FAN = {"top_air_speed": 0.3, "activity": 0.8}
 

@@ -568,8 +568,8 @@ async def test_a_card_gets_its_room_and_follows_changes(hass, house, ws):
     assert room["name"] == "Living room"
     assert room["status"] == "Heating soon"  # too cool, the AC still in cooling
     assert room["thermostat_entity"] == THERMOSTAT
-    assert room["resume_entity"] == "button.living_room_resume"
-    assert room["switch_now_entity"] == "button.living_room_switch_now"
+    assert room["resume_entity"] == "button.living_room_local_warming_resume"
+    assert room["switch_now_entity"] == "button.living_room_local_warming_switch_now"
     assert set(room) == {
         "room_id",
         "name",

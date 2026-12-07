@@ -26,7 +26,7 @@ from .conftest import (
     tick,
 )
 
-ADJUSTMENT = "sensor.living_room_outdoor_adjustment"
+ADJUSTMENT = "sensor.living_room_local_warming_outdoor_adjustment"
 
 
 async def test_without_history_the_average_starts_at_the_current_reading(hass, fake_ac):

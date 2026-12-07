@@ -55,8 +55,18 @@ async def test_new_room_shows_feels_like_against_target_from_the_ac(
     assert state.attributes["current_humidity"] == 50
     assert state.attributes["fan_modes"] == ["auto", "low", "medium", "high"]
     assert state.attributes["hvac_modes"] == ["off", "auto", "heat", "cool", "fan_only"]
-    assert float(hass.states.get("sensor.living_room_room_temperature").state) == 22
-    assert float(hass.states.get("sensor.living_room_outdoor_adjustment").state) == 0
+    assert (
+        float(
+            hass.states.get("sensor.living_room_local_warming_room_temperature").state
+        )
+        == 22
+    )
+    assert (
+        float(
+            hass.states.get("sensor.living_room_local_warming_outdoor_adjustment").state
+        )
+        == 0
+    )
 
 
 async def warm(hass: HomeAssistant) -> None:
@@ -392,7 +402,7 @@ async def test_readings_are_rounded_to_hundredths(hass, fake_ac):
     set_sensors(hass, temperature=22.123456, humidity=55.1)
     await setup_entry(hass, make_entry())
     for sensor in ("room_temperature", "feels_like", "outdoor_adjustment"):
-        state = hass.states.get(f"sensor.living_room_{sensor}").state
+        state = hass.states.get(f"sensor.living_room_local_warming_{sensor}").state
         assert len(state.partition(".")[2]) <= 2, (sensor, state)
 
 
