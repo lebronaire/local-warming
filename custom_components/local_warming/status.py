@@ -55,6 +55,7 @@ def room_status(hass: HomeAssistant, room: RoomRunner) -> dict:
             "fan": None if ac_fan is None else fan_name(room, ac_fan),
         },
         "waiting": _waiting(room),
+        "away_soon": _away_soon(room),
         "manual": manual_changes(room),
         "recent": [
             event(hass, record)
@@ -76,6 +77,7 @@ CARD_KEYS = (
     "scale",
     "ac",
     "waiting",
+    "away_soon",
     "manual",
     "thermostat_entity",
     "resume_entity",
@@ -142,6 +144,13 @@ def _waiting(room: RoomRunner) -> dict[str, str] | None:
         "text": words.WAITS[decision.waiting_for],
         "until": decision.switch_at.isoformat(),
     }
+
+
+def _away_soon(room: RoomRunner) -> dict[str, str] | None:
+    """Everyone has left: what to say and when the room goes Away."""
+    if room.away_at is None:
+        return None
+    return {"text": words.AWAY_SOON, "until": room.away_at.isoformat()}
 
 
 def room_events(

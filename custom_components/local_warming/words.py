@@ -28,6 +28,11 @@ WAITS = {
     "cool": "Cooling starts in {time}. Going straight from heating to cooling can damage the AC.",
 }
 
+# Everyone has left and the room hasn't gone Away yet, on a room's card
+# (room.RoomRunner.away_at). {time} is where the card counts down.
+# A few words, so they fit beside the mode and fan.
+AWAY_SOON = "Away in {time}"
+
 FAN_SPEED_NAMES = {
     "quiet": "Quiet",
     "low": "Low",

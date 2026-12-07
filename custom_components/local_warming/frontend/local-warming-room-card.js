@@ -14,7 +14,7 @@ const esc = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
-// Time left until a moment, as 4:32, for the wait between heating and cooling.
+// Time left until a moment, as 4:32: the wait between heating and cooling, or until Away.
 const countdown = (iso) => {
   const seconds = Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -422,13 +422,14 @@ class LocalWarmingRoomCard extends HTMLElement {
   // The status says what is happening; the mode beside it says what the room is
   // set to, so a room in Auto whose AC is resting reads Idle. A status that only
   // repeats the mode (a room that is Off) is left out.
-  // During the wait between heating and cooling it counts the wait down.
+  // During the wait between heating and cooling it counts the wait down, and once
+  // everyone has left it counts down to Away.
   _status(room) {
     const showsMode = this._controls(room);
-    const wait = showsMode ? room.waiting : null;
+    const wait = showsMode ? room.waiting ?? room.away_soon : null;
     if (wait) {
       const [before, after] = wait.text.split("{time}");
-      return `<span class="lw-room__status lw-room__wait" part="status wait">${icon("clock-outline", "status-icon")}
+      return `<span class="lw-room__status lw-room__wait" part="status wait">${icon(room.waiting ? "clock-outline" : STATE_ICONS.away, "status-icon")}
         <span class="lw-room__wait-text" part="wait-text"><span class="lw-room__status-text">${esc(before)}</span><span class="lw-room__countdown" part="countdown" data-until="${esc(wait.until)}">${countdown(wait.until)}</span><span class="lw-room__status-text">${esc(after ?? "")}</span></span></span>`;
     }
     const text = room.status;

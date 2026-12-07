@@ -14,7 +14,11 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.local_warming.const import DEFAULTS
 from custom_components.local_warming.controller import Decision
-from custom_components.local_warming.status import room_events, room_status
+from custom_components.local_warming.status import (
+    room_card,
+    room_events,
+    room_status,
+)
 
 NOW = dt_util.utcnow()
 
@@ -44,6 +48,7 @@ def room(**changes):
         "fan_mode": "auto",
         "manual": False,
         "away": False,
+        "away_at": None,
         "no_reading": False,
         "in_control": True,
         "feels_like": 22.1,
@@ -202,6 +207,17 @@ async def test_the_wait_between_heating_and_cooling_says_when_it_ends(hass):
     )
     assert status(hass)["waiting"] is None
     assert status(hass, decision=None)["waiting"] is None
+
+
+async def test_a_room_about_to_go_away_says_when(hass):
+    """The card counts down to it, in place of {time}."""
+    until = NOW + timedelta(minutes=4)
+    assert status(hass, away_at=until)["away_soon"] == {
+        "text": "Away in {time}",
+        "until": until.isoformat(),
+    }
+    assert status(hass)["away_soon"] is None
+    assert "away_soon" in room_card(hass, room(away_at=until))
 
 
 async def test_manual_changes_say_what_changed_from_and_to(hass):

@@ -585,6 +585,7 @@ async def test_a_card_gets_its_room_and_follows_changes(hass, house, ws):
         "scale",
         "ac",
         "waiting",
+        "away_soon",
         "manual",
         "thermostat_entity",
         "resume_entity",

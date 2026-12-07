@@ -1,7 +1,10 @@
 """Rooms turn off when all their people are away, and back to Auto when one gets home."""
 
+from datetime import timedelta
+
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.local_warming.const import EVENT_CHANGE
@@ -349,3 +352,48 @@ async def test_away_and_home_are_recorded_once_each(hass, fake_ac, freezer):
     where(hass, anna="home")
     await tick(hass, freezer, 5)
     assert [e.data["change"] for e in events] == ["away", "home"]
+
+
+async def test_a_room_says_when_it_goes_away(hass, fake_ac: FakeAc, freezer):
+    """Its card counts down to it, so the wait doesn't look like a mistake."""
+    entry = await start(hass)
+    room = only(entry)
+    assert room.away_at is None  # everyone's home
+    where(hass, anna="not_home")
+    await hass.async_block_till_done()
+    assert room.away_at is None  # Ben is still home
+    where(hass, ben="not_home")
+    await hass.async_block_till_done()
+    left = dt_util.utcnow()
+    await tick(hass, freezer, 2)
+    assert room.away_at == left + timedelta(minutes=5)
+    await tick(hass, freezer, 3)
+    assert room.away
+    assert room.away_at is None  # it's Away now
+
+
+async def test_someone_back_in_time_ends_the_countdown(hass, fake_ac, freezer):
+    entry = await start(hass)
+    where(hass, anna="not_home", ben="not_home")
+    await tick(hass, freezer, 2)
+    where(hass, ben="home")
+    await hass.async_block_till_done()
+    assert only(entry).away_at is None
+
+
+async def test_a_room_that_wont_go_away_has_no_countdown(hass, fake_ac, freezer):
+    entry = await start(hass)
+    room = only(entry)
+    await set_mode(hass, "off")
+    where(hass, anna="not_home", ben="not_home")
+    await tick(hass, freezer, 1)
+    assert room.away_at is None  # a room that is Off stays Off
+    await set_mode(hass, "cool")  # turned on from a phone, so it stands
+    assert room.away_at is None
+    where(hass, anna="home")
+    await tick(hass, freezer, 1)
+    where(hass, anna="not_home")
+    await tick(hass, freezer, 1)
+    assert room.away_at is not None  # everyone left again
+    await turn(hass, False)
+    assert room.away_at is None  # Local Warming is off for the room

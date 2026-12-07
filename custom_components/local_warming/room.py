@@ -666,6 +666,22 @@ class RoomRunner:
             minutes=self.settings["away_after"]
         )
 
+    def _goes_away(self) -> bool:
+        """Whether the room is one that goes Away while everyone's away: not Off, and
+        nobody changed its target or mode on the thermostat since they left."""
+        since = self.everyone_away_since
+        return self.mode != "off" and (
+            self.person_change_at is None or self.person_change_at <= since
+        )
+
+    @property
+    def away_at(self) -> datetime | None:
+        """When the room goes Away, while everyone's away and it hasn't yet."""
+        since = self.everyone_away_since
+        if since is None or self.away or not self.in_control or not self._goes_away():
+            return None
+        return since + timedelta(minutes=self.settings["away_after"])
+
     def _work_out_away(self, seen: Snapshot) -> None:
         """Away, worked out afresh from where people are and what they chose.
 
@@ -673,11 +689,7 @@ class RoomRunner:
         changed its target or mode on the thermostat since they left.
         """
         since = self.everyone_away_since
-        away = (
-            self._everyone_gone(seen.time)
-            and self.mode != "off"
-            and (self.person_change_at is None or self.person_change_at <= since)
-        )
+        away = self._everyone_gone(seen.time) and self._goes_away()
         if away:
             # A choice from before everyone left is dropped: Auto when someone's back.
             self.mode = "auto"

@@ -91,8 +91,8 @@ The pieces, top to bottom:
 |---|---|
 | `lw-room__header` | The top row: status, mode and fan, or the choices while they are open |
 | `lw-room__status` | The status, sized as the card's heading. `lw-room__status-icon` is its icon and `lw-room__status-text` its words |
-| `lw-room__wait` | The status during the wait between heating and cooling |
-| `lw-room__countdown` | The time left in that wait |
+| `lw-room__wait` | The status while it counts down: the wait between heating and cooling, or the wait before Away |
+| `lw-room__countdown` | The time left |
 | `lw-room__details` | Mode, fan and Switch now, on the right of the top row |
 | `lw-room__detail` | One detail: `lw-room__detail--mode`, `--fan`, `--humidity` |
 | `lw-room__action` | The Switch now button |

@@ -41,6 +41,7 @@ const states = [
   ["Mode open", base, hass("auto"), "mode"],
   ["Fan open", base, hass("auto"), "fan"],
   ["Waiting to switch", waiting, hass("auto")],
+  ["Everyone has left", { ...base, away_soon: { text: "Away in {time}", until: soon() } }, hass("auto")],
   ["Manual", { ...base, state: "manual", status: "Manual" }, hass("cool", "high")],
   ["Away", { ...base, state: "away", status: "Away", ac: off }, hass("auto")],
   ["Off", { ...base, state: "off", status: "Off", ac: off }, hass("off")],
