@@ -2,11 +2,12 @@
 
 Every answer comes from what the room and the AC are doing right now, so the same
 readings always give the same answer and nothing waits its turn. In Auto the AC runs
-to the target and then goes off until the room leaves the comfortable range. The range
-is lopsided: it reaches further on the side the weather isn't pushing, so a room just
-cooled on a hot day isn't heated. The one wait is before switching between heating and
-cooling, which protects the AC's compressor. The one time limit is on fan only, which
-gives way to cooling if the room is still too warm.
+to the target and then goes off until the room leaves the comfortable range. A side of
+the range reaches further while the room is heading back to its target by itself, and
+for an hour after the AC ran the other way, so a room just cooled isn't heated. The one
+wait is before switching between heating and cooling, which protects the AC's
+compressor. The one time limit is on fan only, which gives way to cooling if the room
+is still too warm.
 """
 
 import math
@@ -18,13 +19,10 @@ from datetime import datetime, timedelta
 class Settings:
     """Control settings, already resolved from house defaults and room overrides."""
 
-    # How far from the target Auto starts the AC, by the weather (comfortable_range).
-    warm_cool_over: float = 0.5
-    warm_heat_under: float = 2.0
-    cold_cool_over: float = 2.0
-    cold_heat_under: float = 0.5
-    # The running average of outdoor temperature at or above this is warm weather.
-    zero_point: float = 20.0
+    # How far from the target Auto starts the AC (comfortable_range): the near side,
+    # and the far side for a room heading back or in the hour after a run.
+    near_side: float = 0.5
+    far_side: float = 2.0
     # Between the AC heating and cooling, either way: protects its compressor.
     switch_wait: timedelta = timedelta(minutes=5)
     # Inside the comfortable range in Auto, run the fan when it's this much hotter outside than
@@ -47,6 +45,13 @@ FAN_ONLY_TIME = timedelta(minutes=10)
 # The fan for a hot day stops this much less hot outside than it started, so an
 # outdoor reading that jitters can't turn it on and off.
 HOT_OUTSIDE_STOP_BELOW = 1.0  # °C
+# Heading back: feels-like at least this much closer to the target than it was this
+# long ago.
+LOOK_BACK = timedelta(minutes=30)
+HEADING_BACK_BY = 0.1  # °C
+# The AC carries a room on past where it stops. For this long after it heats, cooling
+# starts only at the far side, and the same the other way.
+AFTER_A_RUN = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -86,8 +91,10 @@ class Room:
     switch_now_at: datetime | None = None  # when a person last skipped the wait
     fan_only_since: datetime | None = None  # since when the AC has been on fan only
     outdoor_temperature: float | None = None  # what it is outside right now
-    # Of outdoor temperature. None with no outdoor source, or before there is one.
-    running_average: float | None = None
+    # Feels-like in still air over the look-back, oldest first, each with when it was
+    # read. Only from since the AC last heated or cooled: what the AC did to the room
+    # says nothing about what the room does alone.
+    readings: tuple[tuple[datetime, float], ...] = ()
     settings: Settings = field(default_factory=Settings)
 
 
@@ -95,9 +102,12 @@ class Room:
 class ComfortableRange:
     """How far from the target the room may feel before Auto starts the AC."""
 
-    weather: str | None  # warm, cold, or None when nothing says which
+    # Why one side is at the far side: cooling_down, warming_up, just_heated or
+    # just_cooled. None with both sides near.
+    why: str | None
     heat_under: float
     cool_over: float
+    until: datetime | None = None  # when time alone could bring the far side back
 
     @property
     def near(self) -> float:
@@ -119,8 +129,9 @@ class Decision:
     waiting_for is the mode Auto will switch to at switch_at, once the wait that protects the AC
     is over. fan_only_until is when fan only gives way to cooling, if the room is
     still above the comfortable range then. reason says why, in Auto: cooling, heating,
-    fan_first, fan_enough, fan_hot_outside, or for an AC that is off the weather that
-    set its start points: warm_weather, cold_weather or no_weather.
+    fan_first, fan_enough, fan_hot_outside, or for an AC that is off what set its
+    start points: idle, or why a side is at the far side (ComfortableRange.why).
+    range_until is when time alone could move a start point.
     """
 
     mode: str | None = None
@@ -129,30 +140,61 @@ class Decision:
     waiting_for: str | None = None
     switch_at: datetime | None = None
     fan_only_until: datetime | None = None
+    range_until: datetime | None = None
     reason: str | None = None
 
 
 def comfortable_range(
     settings: Settings,
+    target: float,
     feels_like: float,
-    outdoor_temperature: float | None,
-    running_average: float | None,
+    readings: tuple[tuple[datetime, float], ...],
+    last_heating: datetime,
+    last_cooling: datetime,
+    now: datetime,
 ) -> ComfortableRange:
-    """The comfortable range for the weather right now.
+    """The comfortable range for what the room is doing right now.
 
-    Warm weather is hotter outside right now than the room feels, or a running average
-    at or above its zero point. Cold weather is any other time. The AC starts sooner
-    on the side the weather is pushing. With no outdoor reading right now, or no
-    running average yet, nothing says which way that is, so both sides are near: an
-    outdoor source that stops responding can't make a hot day count as cold.
+    Both sides are near, unless the room is past the near side and one of two things
+    holds. It is heading back: feels-like is closer to the target than it was half an
+    hour ago, so left alone it gets there. Or the AC ran the other way in the last
+    hour, and carried the room past the target itself. That side is then at the far
+    side. With nothing to compare with, the room isn't heading back.
     """
-    if running_average is None or outdoor_temperature is None:
-        return ComfortableRange(None, settings.cold_heat_under, settings.warm_cool_over)
-    if outdoor_temperature > feels_like or running_average >= settings.zero_point:
-        return ComfortableRange(
-            "warm", settings.warm_heat_under, settings.warm_cool_over
-        )
-    return ComfortableRange("cold", settings.cold_heat_under, settings.cold_cool_over)
+    near = settings.near_side
+    far = max(near, settings.far_side)
+    gap = feels_like - target
+    over = gap > 0
+    moved, until = _moved(readings, feels_like, now)
+    ran = last_heating if over else last_cooling
+    if abs(gap) <= near:
+        return ComfortableRange(None, near, near)
+    if now - ran < AFTER_A_RUN:
+        why, until = ("just_heated" if over else "just_cooled"), ran + AFTER_A_RUN
+    elif round(-moved if over else moved, 6) >= HEADING_BACK_BY:
+        why = "cooling_down" if over else "warming_up"
+    else:
+        return ComfortableRange(None, near, near)
+    if over:
+        return ComfortableRange(why, near, far, until)
+    return ComfortableRange(why, far, near, until)
+
+
+def _moved(
+    readings: tuple[tuple[datetime, float], ...], feels_like: float, now: datetime
+) -> tuple[float, datetime]:
+    """How far feels-like has moved over the look-back, and when that could change
+    through time alone.
+
+    Now is compared with the reading in force at the start of the look-back, or with
+    the oldest there is. The answer can change once the reading after that one is as
+    old as the look-back.
+    """
+    points = (*readings, (now, feels_like))
+    start = now - LOOK_BACK
+    index = max((i for i, (at, _) in enumerate(points) if at <= start), default=0)
+    following = points[min(index + 1, len(points) - 1)]
+    return feels_like - points[index][1], following[0] + LOOK_BACK
 
 
 def decide(room: Room, now: datetime) -> Decision:
@@ -160,7 +202,13 @@ def decide(room: Room, now: datetime) -> Decision:
         return Decision()
     gap = room.feels_like - room.target
     comfortable = comfortable_range(
-        room.settings, room.feels_like, room.outdoor_temperature, room.running_average
+        room.settings,
+        room.target,
+        room.feels_like,
+        room.readings,
+        room.last_heating,
+        room.last_cooling,
+        now,
     )
     inside_band = comfortable.holds(gap)
     close = comfortable.close(gap)
@@ -198,12 +246,13 @@ def decide(room: Room, now: datetime) -> Decision:
     if running != "off":  # an AC that is off, or going off, is sent nothing else
         setpoint = _setpoint(room, gap, close, running, mode is not None)
         fan_speed = _fan_speed(room, gap, comfortable, running)
-    reason = None
+    reason = range_until = None
     if room.mode == "auto":
+        range_until = comfortable.until
         if running in REASONS:
             reason = REASONS[running]
         elif running == "off":
-            reason = f"{comfortable.weather or 'no'}_weather"
+            reason = comfortable.why or "idle"
         elif fan_for_hot_day:
             reason = "fan_hot_outside"
         else:
@@ -215,8 +264,31 @@ def decide(room: Room, now: datetime) -> Decision:
         waiting_for=waiting_for,
         switch_at=switch_at,
         fan_only_until=fan_only_until,
+        range_until=range_until,
         reason=reason,
     )
+
+
+def note_reading(
+    readings: tuple[tuple[datetime, float], ...],
+    now: datetime,
+    feels_like: float | None,
+    left_alone: bool,
+) -> tuple[tuple[datetime, float], ...]:
+    """The room's readings over the look-back, with this one added.
+
+    left_alone is False while the AC heats or cools, or can't be seen: what the AC
+    does to the room says nothing about what the room does alone, so the readings
+    start again. Kept: the reading in force at the start of the look-back and each
+    one since, a reading being a feels-like that differs from the one before.
+    """
+    if not left_alone:
+        return ()
+    if feels_like is not None and feels_like != (readings or ((now, None),))[-1][1]:
+        readings = (*readings, (now, feels_like))
+    start = now - LOOK_BACK
+    oldest = max((i for i, (at, _) in enumerate(readings) if at <= start), default=0)
+    return readings[oldest:]
 
 
 def is_direct_change(last_sent: float, ac_now: float, step: float) -> bool:
@@ -389,8 +461,8 @@ def _fan_only_speed(room: Room, gap: float, comfortable: ComfortableRange) -> st
     target with it, so a reading that moves a little doesn't change the speed. When it
     doesn't, the lowest speed that brings the room close to the target is chosen, or
     the highest when none can. It goes by close to the target and not by the
-    comfortable range, which moves with the weather: weather that sits on the line
-    would change the speed each time it turned.
+    comfortable range, which moves with the room's trend: a trend that sits on the
+    line would change the speed each time it turned.
     """
     speeds = room.ac.fan_speeds
     reach = dict(zip(speeds, room.fan_reach, strict=True))

@@ -367,7 +367,7 @@ def test_short_of_the_target_a_setpoint_already_past_is_left():
 
 
 def test_the_wait_counts_from_when_the_ac_was_last_seen_the_other_way():
-    room = make_room(feels_like=21, ac={"mode": "off"}, last_cooling=minutes_ago(3))
+    room = make_room(feels_like=19.5, ac={"mode": "off"}, last_cooling=minutes_ago(3))
     decision = controller.decide(room, T0)
     assert decision.mode is None
     assert decision.waiting_for == "heat"
@@ -376,7 +376,7 @@ def test_the_wait_counts_from_when_the_ac_was_last_seen_the_other_way():
 
 def test_after_the_wait_it_switches():
     room = make_room(
-        feels_like=21,
+        feels_like=19.5,
         last_cooling=minutes_ago(5),
         ac={"mode": "off", "temperature": 22, "setpoint": 23},
     )
@@ -389,7 +389,7 @@ def test_after_the_wait_it_switches():
 def test_the_wait_is_a_setting():
     settings = controller.Settings(switch_wait=timedelta(minutes=10))
     room = make_room(
-        feels_like=21,
+        feels_like=19.5,
         ac={"mode": "off"},
         last_cooling=minutes_ago(6),
         settings=settings,
@@ -399,7 +399,7 @@ def test_the_wait_is_a_setting():
 
 def test_switch_now_skips_the_wait_once():
     room = make_room(
-        feels_like=21,
+        feels_like=19.5,
         ac={"mode": "off"},
         last_cooling=minutes_ago(2),
         switch_now_at=minutes_ago(1),
@@ -411,7 +411,7 @@ def test_switch_now_skips_the_wait_once():
 
 
 def test_an_ac_that_was_heating_a_moment_ago_waits_before_cooling():
-    room = make_room(feels_like=24, ac={"mode": "off"}, last_heating=minutes_ago(1))
+    room = make_room(feels_like=24.5, ac={"mode": "off"}, last_heating=minutes_ago(1))
     decision = controller.decide(room, T0)
     assert decision.mode is None
     assert decision.waiting_for == "cool"
@@ -419,12 +419,12 @@ def test_an_ac_that_was_heating_a_moment_ago_waits_before_cooling():
 
 
 def test_fan_only_never_waits():
-    room = make_room(feels_like=22.8, ac={"mode": "off"}, last_heating=minutes_ago(1))
+    room = make_room(feels_like=24.3, ac={"mode": "off"}, last_heating=minutes_ago(1))
     assert controller.decide(room, T0).mode == "fan_only"
 
 
 def test_comfortable_again_ends_the_wait():
-    room = make_room(feels_like=21.8, ac={"mode": "off"}, last_cooling=minutes_ago(3))
+    room = make_room(feels_like=20.2, ac={"mode": "off"}, last_cooling=minutes_ago(3))
     decision = controller.decide(room, T0)
     assert decision.mode is None
     assert decision.waiting_for is None
@@ -602,22 +602,23 @@ def test_a_forced_mode_is_left_alone_when_hot_outside():
     assert controller.decide(room, T0).mode is None
 
 
-def settle(ac: dict, feels_like: float, reach: float, held: str, **weather) -> list:
+def settle(ac: dict, feels_like: float, reach: float, held: str, **facts) -> list:
     """Decide and do as told, over and over, in a room whose readings never change.
 
-    ac is what the AC is doing, and is left as the commands made it.
+    ac is what the AC is doing, and is left as the commands made it. facts are what
+    the room keeps: its earlier readings and when the AC last heated and cooled.
     """
-    seen = {"last_heating": LONG_AGO, "last_cooling": LONG_AGO}
+    seen = {"last_heating": LONG_AGO, "last_cooling": LONG_AGO, "readings": ()} | facts
     sent = []
     for _ in range(6):
         if ac["mode"] in controller.OTHER_WAY:
-            seen[f"last_{ac['mode']}ing"] = T0
+            # Seen running, and what it did to the room says nothing of the room.
+            seen |= {f"last_{ac['mode']}ing": T0, "readings": ()}
         room = make_room(
             feels_like=feels_like,
             fan_reach=(0.0, reach / 2, reach),
             fan_mode=held,
             ac={**ac, "temperature": feels_like + 1},
-            **weather,
             **seen,
         )
         decision = controller.decide(room, T0)
@@ -644,10 +645,33 @@ SETTLE_CASES = [
 ]
 
 
+def left_alone(feels_like: float) -> dict:
+    return {}
+
+
+def cooling_down(feels_like: float) -> dict:
+    return {"readings": ((minutes_ago(20), feels_like + 0.3),)}
+
+
+def warming_up(feels_like: float) -> dict:
+    return {"readings": ((minutes_ago(20), feels_like - 0.3),)}
+
+
+def just_heated(feels_like: float) -> dict:
+    return {"last_heating": minutes_ago(10)}
+
+
+def just_cooled(feels_like: float) -> dict:
+    return {"last_cooling": minutes_ago(10)}
+
+
+WHAT_A_ROOM_DOES = [cooling_down, warming_up, just_heated, just_cooled]
+
+
+@pytest.mark.parametrize("facts", [left_alone, *WHAT_A_ROOM_DOES])
 @pytest.mark.parametrize("outdoor", [None, 23.0, 30.0])
-@pytest.mark.parametrize("average", [None, 15.0, 25.0])
-def test_with_nothing_changing_the_ac_is_told_once_and_left_alone(outdoor, average):
-    """Whatever the room feels like, whatever the weather and whatever the AC is
+def test_with_nothing_changing_the_ac_is_told_once_and_left_alone(outdoor, facts):
+    """Whatever the room feels like, wherever it is heading and whatever the AC is
     doing, Local Warming says what it wants once and then sends nothing. No reading,
     fan speed or mode can make it go round in a circle."""
     for reach, mode, fan, held, feels_like in SETTLE_CASES:
@@ -658,41 +682,24 @@ def test_with_nothing_changing_the_ac_is_told_once_and_left_alone(outdoor, avera
             reach,
             held,
             outdoor_temperature=outdoor,
-            running_average=average,
+            **facts(feels_like),
         )
         assert len(sent) <= 1, (reach, mode, fan, held, feels_like, sent)
 
 
-def cool_week_and_hot_week(feels_like: float) -> tuple[dict, dict]:
-    return (
-        {"running_average": 15.0, "outdoor_temperature": 10.0},
-        {"running_average": 25.0, "outdoor_temperature": 10.0},
-    )
-
-
-def outdoor_reading_around_the_rooms(feels_like: float) -> tuple[dict, dict]:
-    """A cool week, and an outdoor reading that jitters around how the room feels."""
-    return (
-        {"running_average": 15.0, "outdoor_temperature": feels_like - 0.1},
-        {"running_average": 15.0, "outdoor_temperature": feels_like + 0.1},
-    )
-
-
-@pytest.mark.parametrize(
-    "weathers", [cool_week_and_hot_week, outdoor_reading_around_the_rooms]
-)
-@pytest.mark.parametrize("warm_first", [False, True])
-def test_weather_that_goes_back_and_forth_sends_nothing_more(weathers, warm_first):
-    """The weather turning can start the AC. Turning back, and turning again, never
-    undoes it: the AC is never told the same thing twice, so weather that sits on the
-    line can't turn it on and off, or its fan up and down."""
+@pytest.mark.parametrize("facts", WHAT_A_ROOM_DOES)
+@pytest.mark.parametrize("left_alone_first", [False, True])
+def test_a_trend_that_goes_back_and_forth_sends_nothing_more(facts, left_alone_first):
+    """A room that stops heading back can start the AC. Heading back again, and
+    stopping again, never undoes it: the AC is never told the same thing twice, so a
+    trend that sits on the line can't turn it on and off, or its fan up and down."""
     for reach, mode, fan, held, feels_like in SETTLE_CASES:
-        first, second = weathers(feels_like)[:: -1 if warm_first else 1]
+        first, second = (facts(feels_like), {})[:: -1 if left_alone_first else 1]
         ac = {"mode": mode, "fan_speed": fan, "setpoint": 23.0}
         sent = [
             decision
-            for weather in (first, second, first, second)
-            for decision in settle(ac, feels_like, reach, held, **weather)
+            for kept in (first, second, first, second)
+            for decision in settle(ac, feels_like, reach, held, **kept)
         ]
         for told in ("mode", "fan_speed", "setpoint"):
             values = [getattr(decision, told) for decision in sent]
@@ -707,38 +714,23 @@ def test_without_an_outdoor_reading_a_running_fan_keeps_going():
     assert controller.decide(room, T0).mode is None
 
 
-# --- With the weather ---
+# --- Heading back ---
 
 
-def warm_weather(**changes) -> controller.Room:
-    """A hot week, on a cool evening. The AC is off, the air too humid for fan only."""
-    return make_room(
-        **{
-            "ac": {"mode": "off"},
-            "humidity": 70,
-            "running_average": 25.0,
-            "outdoor_temperature": 18.0,
-            **changes,
-        }
-    )
-
-
-def cold_weather(**changes) -> controller.Room:
-    """A cold week. The AC is off, the air too humid for fan only."""
-    return make_room(
-        **{
-            "ac": {"mode": "off"},
-            "humidity": 70,
-            "running_average": 10.0,
-            "outdoor_temperature": 10.0,
-            **changes,
-        }
-    )
+def resting(**changes) -> controller.Room:
+    """The AC off, the air too humid for fan only."""
+    return make_room(**{"ac": {"mode": "off"}, "humidity": 70, **changes})
 
 
 def range_of(room: controller.Room) -> controller.ComfortableRange:
     return controller.comfortable_range(
-        room.settings, room.feels_like, room.outdoor_temperature, room.running_average
+        room.settings,
+        room.target,
+        room.feels_like,
+        room.readings,
+        room.last_heating,
+        room.last_cooling,
+        T0,
     )
 
 
@@ -747,121 +739,181 @@ def what_auto_does(room: controller.Room) -> tuple[str | None, str | None]:
     return decision.mode, decision.waiting_for
 
 
+FLAT = ((minutes_ago(40), 22.0), (minutes_ago(10), 22.0))
+
+
+@pytest.mark.parametrize("readings", [(), FLAT])
 @pytest.mark.parametrize(
     ("feels_like", "mode"),
-    [(22.5, None), (22.6, "cool"), (20, None), (19.9, "heat")],
+    [(22.5, None), (22.6, "cool"), (21.5, None), (21.4, "heat")],
 )
-def test_warm_weather_cools_soon_and_heats_late(feels_like, mode):
-    assert what_auto_does(warm_weather(feels_like=feels_like)) == (mode, None)
+def test_a_room_not_heading_back_starts_at_the_near_side(feels_like, mode, readings):
+    """Nothing to compare with, as after a restart, is not heading back."""
+    room = resting(feels_like=feels_like, readings=readings)
+    assert what_auto_does(room) == (mode, None)
 
 
 @pytest.mark.parametrize(
-    ("feels_like", "mode"),
-    [(21.5, None), (21.4, "heat"), (24, None), (24.1, "cool")],
+    ("was", "feels_like", "mode"),
+    [
+        (23.1, 23.0, None),
+        (24.1, 24.0, None),
+        (24.2, 24.1, "cool"),
+        (20.9, 21.0, None),
+        (19.9, 20.0, None),
+        (19.8, 19.9, "heat"),
+        (23.09, 23.0, "cool"),  # less than 0.1 closer
+        (22.9, 23.0, "cool"),  # heading away
+        (21.1, 21.0, "heat"),
+    ],
 )
-def test_cold_weather_heats_soon_and_cools_late(feels_like, mode):
-    assert what_auto_does(cold_weather(feels_like=feels_like)) == (mode, None)
+def test_a_room_heading_back_is_left_alone_until_the_far_side(was, feels_like, mode):
+    """The house, the night of 2026-12-12: cooler outside, and four rooms still
+    climbing. Each room's own readings say whether it gets there by itself."""
+    room = resting(feels_like=feels_like, readings=((minutes_ago(30), was),))
+    assert what_auto_does(room) == (mode, None)
 
 
-def test_cooling_that_overshoots_in_warm_weather_is_not_followed_by_heating():
+def test_now_is_compared_with_the_reading_in_force_half_an_hour_ago():
+    """Fell to 23 over half an hour ago and has gone nowhere since."""
+    readings = (
+        (minutes_ago(45), 23.5),
+        (minutes_ago(31), 23.0),
+        (minutes_ago(10), 23.2),
+    )
+    assert what_auto_does(resting(feels_like=23.0, readings=readings)) == ("cool", None)
+
+
+def test_with_less_than_half_an_hour_now_is_compared_with_the_oldest_reading():
+    """The AC stopped 10 minutes ago: the first reading after it is all there is."""
+    room = resting(
+        feels_like=23.0, readings=((minutes_ago(10), 23.2), (minutes_ago(5), 22.9))
+    )
+    assert what_auto_does(room) == (None, None)
+
+
+def test_readings_are_kept_for_the_look_back_and_start_again_when_the_ac_runs():
+    note = controller.note_reading
+    first = note((), minutes_ago(50), 23.0, True)
+    assert first == ((minutes_ago(50), 23.0),)
+    # The same feels-like again is not another reading. No feels-like adds none.
+    assert note(first, minutes_ago(45), 23.0, True) == first
+    assert note(first, minutes_ago(45), None, True) == first
+    kept = note(first, minutes_ago(40), 23.2, True)
+    kept = note(kept, minutes_ago(10), 23.1, True)
+    # The one in force half an hour ago stays, and nothing older.
+    assert note(kept, T0, 23.0, True) == (
+        (minutes_ago(40), 23.2),
+        (minutes_ago(10), 23.1),
+        (T0, 23.0),
+    )
+    # What the AC did to the room says nothing about what the room does alone.
+    assert note(kept, T0, 23.0, False) == ()
+
+
+@pytest.mark.parametrize(
+    ("ran", "minutes", "feels_like", "mode"),
+    [
+        ("last_heating", 59, 23.0, None),
+        ("last_heating", 59, 24.1, "cool"),
+        ("last_heating", 60, 23.0, "cool"),
+        ("last_cooling", 59, 21.0, None),
+        ("last_cooling", 59, 19.9, "heat"),
+        ("last_cooling", 60, 21.0, "heat"),
+        # The same mode again never waits for the hour.
+        ("last_cooling", 10, 22.6, "cool"),
+        ("last_heating", 10, 21.4, "heat"),
+    ],
+)
+def test_for_an_hour_after_a_run_the_other_mode_starts_at_the_far_side(
+    ran, minutes, feels_like, mode
+):
+    """The house, 2026-12-11: each run carried a bedroom 0.6 to 0.7 past its target,
+    and cooling answered heating about every 50 minutes."""
+    room = resting(feels_like=feels_like, **{ran: minutes_ago(minutes)})
+    assert what_auto_does(room) == (mode, None)
+
+
+@pytest.mark.parametrize(("mode", "feels_like"), [("cool", 21.4), ("heat", 22.6)])
+def test_a_run_that_overshoots_is_not_answered_the_other_way(mode, feels_like):
     """The house, on hot days: just cooled, the room read a little under its target
     and heating started. It would have warmed up by itself."""
-    room = warm_weather(feels_like=21.4, ac={"mode": "cool"})
+    room = resting(feels_like=feels_like, ac={"mode": mode}, **{f"last_{mode}ing": T0})
     assert what_auto_does(room) == ("off", None)
 
 
-def test_heating_that_overshoots_in_cold_weather_is_not_followed_by_cooling():
-    room = cold_weather(feels_like=22.6, ac={"mode": "heat"})
-    assert what_auto_does(room) == ("off", None)
-
-
-def test_hotter_outside_right_now_is_warm_weather_in_a_cool_week():
-    room = cold_weather(feels_like=21, outdoor_temperature=21.1)
-    assert what_auto_does(room) == (None, None)
-    hot = replace(room, feels_like=22.6, outdoor_temperature=23)
-    assert what_auto_does(hot) == ("cool", None)
-
-
-def test_no_hotter_outside_than_the_room_feels_is_not_warm_weather():
-    room = cold_weather(feels_like=21, outdoor_temperature=21)
-    assert what_auto_does(room) == ("heat", None)
-
-
-def test_a_cool_evening_in_a_hot_week_is_still_warm_weather():
-    room = warm_weather(feels_like=21, outdoor_temperature=12)
-    assert what_auto_does(room) == (None, None)
-
-
-@pytest.mark.parametrize(
-    ("average", "zero_point", "weather"),
-    [(20, 20, "warm"), (19.9, 20, "cold"), (21, 22, "cold")],
-)
-def test_the_running_average_is_warm_from_its_zero_point(average, zero_point, weather):
-    settings = controller.Settings(zero_point=zero_point)
-    room = make_room(
-        running_average=average, outdoor_temperature=10.0, settings=settings
+def test_the_range_says_why_a_side_is_far_and_until_when():
+    near = controller.ComfortableRange(None, heat_under=0.5, cool_over=0.5)
+    assert range_of(resting(feels_like=23)) == near
+    # Close to the target, both sides are near whatever else holds.
+    close = resting(
+        feels_like=22.5, last_heating=T0, readings=((minutes_ago(30), 23.0),)
     )
-    assert range_of(room).weather == weather
-
-
-@pytest.mark.parametrize("outdoor", [None, 30])
-def test_with_no_running_average_both_sides_are_near(outdoor):
-    """A room with no outdoor source, or a house still waiting for its average."""
-    room = make_room(
-        ac={"mode": "off"}, humidity=70, outdoor_temperature=outdoor, feels_like=22.6
+    assert range_of(close) == near
+    after_heating = resting(feels_like=23, last_heating=minutes_ago(20))
+    assert range_of(after_heating) == controller.ComfortableRange(
+        "just_heated", 0.5, 2.0, T0 + timedelta(minutes=40)
     )
-    assert range_of(room) == controller.ComfortableRange(
-        weather=None, heat_under=0.5, cool_over=0.5
+    after_cooling = resting(feels_like=21, last_cooling=minutes_ago(20))
+    assert range_of(after_cooling) == controller.ComfortableRange(
+        "just_cooled", 2.0, 0.5, T0 + timedelta(minutes=40)
     )
-    assert what_auto_does(room) == ("cool", None)
-    assert what_auto_does(replace(room, feels_like=21.4)) == ("heat", None)
+    # Heading back until the reading after the one compared with is half an hour old.
+    readings = ((minutes_ago(40), 23.4), (minutes_ago(12), 23.2))
+    assert range_of(resting(feels_like=23, readings=readings)) == (
+        controller.ComfortableRange(
+            "cooling_down", 0.5, 2.0, T0 + timedelta(minutes=18)
+        )
+    )
+    readings = ((minutes_ago(12), 20.8),)
+    assert range_of(resting(feels_like=21, readings=readings)) == (
+        controller.ComfortableRange("warming_up", 2.0, 0.5, T0 + timedelta(minutes=30))
+    )
 
 
-@pytest.mark.parametrize("average", [10.0, 25.0])
-def test_with_no_outdoor_reading_right_now_both_sides_are_near(average):
-    """The house, 2026-12-12: 35 outside, the weather forecast not responding and an
-    average left over from a cool week. Nothing says it is cold, so cooling starts
-    as soon as ever."""
-    room = make_room(
-        ac={"mode": "off"}, humidity=70, running_average=average, feels_like=22.6
-    )
-    assert range_of(room) == controller.ComfortableRange(
-        weather=None, heat_under=0.5, cool_over=0.5
-    )
-    assert what_auto_does(room) == ("cool", None)
-    assert what_auto_does(replace(room, feels_like=21.4)) == ("heat", None)
+def test_auto_says_when_time_alone_could_move_a_start_point():
+    room = resting(feels_like=23, last_heating=minutes_ago(20))
+    assert controller.decide(room, T0).range_until == T0 + timedelta(minutes=40)
+    assert controller.decide(resting(feels_like=23), T0).range_until is None
+    assert controller.decide(replace(room, mode="cool"), T0).range_until is None
 
 
-def test_each_of_the_four_start_points_is_a_setting():
-    settings = controller.Settings(
-        warm_cool_over=1, warm_heat_under=3, cold_cool_over=1.5, cold_heat_under=0.8
+def test_the_near_side_and_the_far_side_are_settings():
+    settings = controller.Settings(near_side=1, far_side=3)
+    room = resting(feels_like=23.5, last_heating=T0, settings=settings)
+    comfortable = range_of(room)
+    assert (comfortable.heat_under, comfortable.cool_over, comfortable.near) == (
+        1,
+        3,
+        1,
     )
-    warm = range_of(warm_weather(settings=settings))
-    assert (warm.heat_under, warm.cool_over, warm.near) == (3, 1, 1)
-    cold = range_of(cold_weather(settings=settings))
-    assert (cold.heat_under, cold.cool_over, cold.near) == (0.8, 1.5, 0.8)
-    nothing_says = range_of(make_room(settings=settings))
-    assert (nothing_says.heat_under, nothing_says.cool_over) == (0.8, 1)
+    # A far side set nearer than the near side is taken as the near side.
+    settings = controller.Settings(near_side=1, far_side=0.5)
+    comfortable = range_of(replace(room, settings=settings))
+    assert (comfortable.heat_under, comfortable.cool_over) == (1, 1)
 
 
 @pytest.mark.parametrize("mode", ["heat", "cool"])
-def test_an_ac_that_is_running_stops_at_the_target_whatever_the_weather(mode):
-    """The weather only moves the start. Where one kind of weather leaves the AC
-    running, so does the other."""
+def test_an_ac_that_is_running_stops_at_the_target_wherever_the_room_is_heading(mode):
+    """The trend only moves the start. Where a room that isn't heading back leaves
+    the AC running, so does one that is."""
     for tenths in range(190, 251):
-        room = make_room(
-            feels_like=tenths / 10, ac={"mode": mode}, outdoor_temperature=15.0
-        )
-        warm = controller.decide(replace(room, running_average=25.0), T0)
-        cold = controller.decide(replace(room, running_average=10.0), T0)
-        assert (warm.mode is None) == (cold.mode is None), tenths / 10
+        feels_like = tenths / 10
+        room = make_room(feels_like=feels_like, ac={"mode": mode})
+        for facts in WHAT_A_ROOM_DOES:
+            there = controller.decide(replace(room, **facts(feels_like)), T0)
+            assert (there.mode is None) == (controller.decide(room, T0).mode is None), (
+                feels_like,
+                facts,
+            )
 
 
 def test_on_the_far_side_and_not_close_the_ac_works_as_it_does_outside_the_range():
-    """Heating that started 2.1 under in warm weather, now 1 under: inside the
+    """Heating that started 2.1 under just after cooling, now 1 under: inside the
     comfortable range, but not close to the target."""
-    room = warm_weather(
+    room = resting(
         feels_like=21,
+        last_cooling=minutes_ago(30),
         ac={"mode": "heat", "temperature": 21, "setpoint": 21, "fan_speed": "low"},
     )
     decision = controller.decide(room, T0)
@@ -873,27 +925,34 @@ def test_on_the_far_side_and_not_close_the_ac_works_as_it_does_outside_the_range
 
 
 def test_a_forced_mode_on_the_far_side_and_not_close_still_gets_its_setpoint():
-    room = warm_weather(feels_like=21, mode="heat", ac={"mode": "heat", "setpoint": 16})
+    room = resting(
+        feels_like=21,
+        mode="heat",
+        last_cooling=minutes_ago(30),
+        ac={"mode": "heat", "setpoint": 16},
+    )
     assert controller.decide(room, T0).setpoint == 24
 
 
-def test_in_cold_weather_the_fan_is_tried_first_when_it_reaches_the_range():
-    """2.3 over, and cooling starts at 2 over: the fan's 0.4 is enough."""
-    room = cold_weather(feels_like=24.3, humidity=50)
+def test_at_the_far_side_the_fan_is_tried_first_when_it_reaches_the_range():
+    """2.3 over and cooling down, so cooling starts at 2 over: the fan's 0.4 is enough."""
+    room = resting(feels_like=24.3, humidity=50, **cooling_down(24.3))
     decision = controller.decide(room, T0)
     assert (decision.mode, decision.fan_speed) == ("fan_only", "high")
     assert decision.fan_only_until == T0 + controller.FAN_ONLY_TIME
-    assert what_auto_does(replace(room, feels_like=24.5)) == ("cool", None)
+    room = resting(feels_like=24.5, humidity=50, **cooling_down(24.5))
+    assert what_auto_does(room) == ("cool", None)
 
 
-@pytest.mark.parametrize("weather", [warm_weather, cold_weather])
-def test_fan_only_picks_its_speed_by_close_to_the_target_whatever_the_weather(weather):
+@pytest.mark.parametrize("facts", [left_alone, cooling_down])
+def test_fan_only_picks_its_speed_by_close_to_the_target_wherever_the_room_heads(facts):
     """0.6 over. High would feel 0.75 under: not close, so medium."""
-    room = weather(
+    room = resting(
         feels_like=22.6,
         humidity=50,
         fan_reach=STRONG,
         ac={"mode": "fan_only", "fan_speed": "high"},
+        **facts(22.6),
     )
     assert controller.decide(room, T0).fan_speed == "medium"
 
@@ -902,14 +961,19 @@ def test_fan_only_picks_its_speed_by_close_to_the_target_whatever_the_weather(we
 
 
 def test_hot_outside_and_inside_the_range_but_not_close_leaves_the_ac_off():
-    room = warm_weather(feels_like=20.5, outdoor_temperature=30)
+    room = resting(
+        feels_like=20.5, outdoor_temperature=30, last_cooling=minutes_ago(30)
+    )
     assert what_auto_does(room) == (None, None)
     assert what_auto_does(replace(room, feels_like=21.5)) == ("fan_only", None)
 
 
 def test_the_fan_on_a_hot_day_keeps_going_while_the_room_is_inside_the_range():
-    room = warm_weather(
-        feels_like=20.5, outdoor_temperature=30, ac={"mode": "fan_only"}
+    room = resting(
+        feels_like=20.5,
+        outdoor_temperature=30,
+        last_cooling=minutes_ago(30),
+        ac={"mode": "fan_only"},
     )
     assert what_auto_does(room) == (None, None)
     assert what_auto_does(replace(room, feels_like=19.9)) == ("heat", None)
@@ -917,7 +981,9 @@ def test_the_fan_on_a_hot_day_keeps_going_while_the_room_is_inside_the_range():
 
 def test_cooling_that_stops_far_under_the_target_goes_off_not_to_the_fan():
     """A target turned up while cooling, on a hot day."""
-    room = warm_weather(feels_like=20.5, outdoor_temperature=30, ac={"mode": "cool"})
+    room = resting(
+        feels_like=20.5, outdoor_temperature=30, last_cooling=T0, ac={"mode": "cool"}
+    )
     assert what_auto_does(room) == ("off", None)
 
 
@@ -932,11 +998,13 @@ def test_cooling_that_stops_far_under_the_target_goes_off_not_to_the_fan():
         (make_room(feels_like=22.8, ac={"mode": "fan_only"}), "fan_first"),
         (make_room(feels_like=22.3, ac={"mode": "fan_only"}), "fan_enough"),
         (hot_room(), "fan_hot_outside"),
-        (warm_weather(), "warm_weather"),
-        (warm_weather(feels_like=21.4, ac={"mode": "cool"}), "warm_weather"),
-        (cold_weather(feels_like=23), "cold_weather"),
-        (make_room(ac={"mode": "off"}), "no_weather"),
-        (make_room(feels_like=21, ac={"mode": "off"}, last_cooling=T0), "no_weather"),
+        (resting(), "idle"),
+        (resting(feels_like=23, **cooling_down(23)), "cooling_down"),
+        (resting(feels_like=21, **warming_up(21)), "warming_up"),
+        (resting(feels_like=23, **just_heated(23)), "just_heated"),
+        (resting(feels_like=21.4, ac={"mode": "cool"}, last_cooling=T0), "just_cooled"),
+        # The hour is said before the trend: it holds still, and a trend can flicker.
+        (resting(feels_like=23, **just_heated(23), **cooling_down(23)), "just_heated"),
     ],
 )
 def test_auto_says_why(room, reason):

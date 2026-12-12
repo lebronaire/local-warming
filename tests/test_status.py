@@ -509,7 +509,7 @@ async def test_the_acs_integration_goes_by_its_name(hass):
 
 # --- The card says why ---
 
-WARM = ComfortableRange("warm", heat_under=2.0, cool_over=0.5)
+FAR = ComfortableRange("just_cooled", heat_under=2.0, cool_over=0.5)
 RESTING = State("climate.ac", "off", {"hvac_modes": ["off", "heat", "cool"]})
 
 
@@ -518,19 +518,23 @@ RESTING = State("climate.ac", "off", {"hvac_modes": ["off", "heat", "cool"]})
     [
         ({"decision": Decision(reason="cooling")}, "Cooling until it feels like 22°."),
         (
-            {"decision": Decision(reason="warm_weather"), "ac_state": RESTING},
-            "Warm weather. Cooling starts at 22.5°, heating at 20°.",
+            {"decision": Decision(reason="idle"), "ac_state": RESTING},
+            "Cooling starts at 22.5°, heating at 20°.",
+        ),
+        (
+            {"decision": Decision(reason="just_cooled"), "ac_state": RESTING},
+            "Just cooled. Heating starts at 20°.",
         ),
         (  # an AC that can't heat
             {
-                "decision": Decision(reason="warm_weather"),
+                "decision": Decision(reason="just_cooled"),
                 "ac_state": State("climate.ac", "off", {"hvac_modes": ["cool"]}),
             },
-            "Warm weather. Cooling starts at 22.5°.",
+            "Cooling starts at 22.5°.",
         ),
         # Any other status says why by itself.
         ({"decision": Decision(reason="cooling"), "away": True}, None),
-        ({"decision": Decision(reason="warm_weather")}, None),  # the AC still cooling
+        ({"decision": Decision(reason="just_cooled")}, None),  # the AC still cooling
         (
             {"decision": Decision(reason="cooling", waiting_for="heat", switch_at=NOW)},
             None,
@@ -540,21 +544,21 @@ RESTING = State("climate.ac", "off", {"hvac_modes": ["off", "heat", "cool"]})
     ],
 )
 async def test_a_room_in_auto_says_why(hass, changes, line):
-    assert status(hass, comfortable=WARM, **changes)["reason"] == line
+    assert status(hass, comfortable=FAR, **changes)["reason"] == line
 
 
 async def test_the_reason_is_in_the_houses_units(hass):
     hass.config.units = US_CUSTOMARY_SYSTEM
     result = status(
         hass,
-        comfortable=WARM,
-        decision=Decision(reason="warm_weather"),
+        comfortable=FAR,
+        decision=Decision(reason="just_cooled"),
         ac_state=RESTING,
     )
-    assert result["reason"] == "Warm weather. Cooling starts at 72.5°, heating at 68°."
+    assert result["reason"] == "Just cooled. Heating starts at 68°."
 
 
-async def test_the_range_bar_is_lopsided_with_the_weather(hass):
+async def test_the_range_bar_is_wider_on_a_side_at_the_far_side(hass):
     # 8° across: from 2° under 22° to 0.5° over it is 25% to 56.2%.
-    scale = status(hass, comfortable=WARM)["scale"]
+    scale = status(hass, comfortable=FAR)["scale"]
     assert (scale["from"], scale["to"]) == (25, 56.2)

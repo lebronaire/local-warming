@@ -12,7 +12,7 @@ class LocalWarmingConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up the house."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

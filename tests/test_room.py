@@ -234,11 +234,11 @@ async def test_direct_change_stays_within_the_target_limits(
 async def test_a_change_on_the_ac_that_needs_heating_waits_to_protect_the_ac(
     hass, room, fake_ac, freezer
 ):
-    """Turned up 3 while cooling: the room is now too cool. The AC goes off, and
-    heating starts after the wait."""
+    """Turned up 4 while cooling: the room is now too cool, even for one just
+    cooled. The AC goes off, and heating starts after the wait."""
     await warm(hass)
-    await remote(hass, freezer, fake_ac, target_temperature=27)
-    assert thermostat(hass).attributes[ATTR_TEMPERATURE] == 27
+    await remote(hass, freezer, fake_ac, target_temperature=28)
+    assert thermostat(hass).attributes[ATTR_TEMPERATURE] == 28
     assert fake_ac.hvac_mode == "off"
     assert only(room).decision.waiting_for == "heat"
     await tick(hass, freezer, 5)
@@ -255,7 +255,7 @@ async def test_a_mode_someone_picks_never_waits(hass, room, fake_ac):
 
 @pytest.mark.parametrize(
     ("temperature", "target", "seen", "coming"),
-    [(25, 27, "last_cooling", "heat"), (21, 18, "last_heating", "cool")],
+    [(25, 28, "last_cooling", "heat"), (21, 18, "last_heating", "cool")],
 )
 async def test_the_wait_survives_a_restart(
     hass, room, fake_ac, freezer, temperature, target, seen, coming

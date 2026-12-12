@@ -13,7 +13,7 @@ The amount subtracted from feels-like to account for recent outdoor weather (dre
 _Avoid_: outdoor offset, adaptive offset
 
 **Running average**:
-The weighted mean of recent daily outdoor temperatures that drives the outdoor shift, and says whether it has been warm lately (warm weather).
+The weighted mean of recent daily outdoor temperatures that drives the outdoor shift.
 
 ## Control
 
@@ -26,20 +26,20 @@ The temperature Local Warming sends to the AC to deliver the target.
 _Avoid_: target
 
 **Comfortable range**:
-The range around the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target. Narrow on the side the weather is pushing the room, wide on the other.
-Shown as the green band on the card. Four settings: how far over the target cooling starts and how far under it heating starts, each for warm weather and for cold weather.
+The range around the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target. Each side is at the near side, or at the far side while the room is past the near side and either heading back or in the hour after a run the other way.
+Shown as the green band on the card. Two settings: how far off the target the AC starts, and how far while the room is getting there by itself.
 _Avoid_: tolerance, the band, deadband, hysteresis
 
-**Warm weather**:
-It is hotter outside right now than the room feels, or the running average is at or above its zero point. Auto is then quick to cool and slow to heat. Worked out afresh at every check.
-_Avoid_: summer, cooling season, hot spell
+**Heading back**:
+A room left alone is moving toward its target: feels-like is at least 0.1 °C closer to the target than 30 minutes ago, by readings since the AC last heated or cooled. Worked out afresh at every check. Uses no outdoor source.
+_Avoid_: trend (fine in docs for the idea, not for the state), drifting, warm weather, cold weather
 
-**Cold weather**:
-Any time that isn't warm weather. Auto is then quick to heat and slow to cool. With no outdoor reading right now, or no running average yet, it is neither: nothing says which way the weather is pushing, and Auto is quick both ways.
-_Avoid_: winter, heating season
+**The hour after a run**:
+The hour after the AC heats or cools, in which the other one of the two starts only at the far side, so the AC never answers its own overshoot.
+_Avoid_: cooldown, lockout
 
 **Near side**, **far side**:
-The side of the comfortable range where the AC starts closer to the target, and the other side. With the defaults the near side is the one the weather is pushing.
+The two distances from the target at which Auto starts the AC: the near side (0.5 °C) normally, the far side (2 °C) while the room is heading back or in the hour after a run the other way.
 
 **Close to the target**:
 No further from the target, either way, than the near side reaches. Narrower than the comfortable range.

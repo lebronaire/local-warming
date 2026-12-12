@@ -18,7 +18,7 @@ from . import websocket
 from .const import (
     CONF_OVERRIDES,
     DOMAIN,
-    FAR_SIDES,
+    OLD_COMFORTABLE_RANGE,
     SIGNAL_STATUS,
     SUBENTRY_ROOM,
     carry_over_comfortable_range,
@@ -70,19 +70,19 @@ type LocalWarmingConfigEntry = ConfigEntry[LocalWarmingData]
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Bring a house saved by an older version up to date.
 
-    One step so far, to minor version 2: the comfortable range became four start
-    points, by the weather.
+    One step, to minor version 3: the comfortable range became a near side and a far
+    side. Before that it was one distance, and then four start points by the weather.
     """
     options = carry_over_comfortable_range(entry.options)
     new = defaults(hass)
-    for key in FAR_SIDES:
+    for key in OLD_COMFORTABLE_RANGE:
         options.setdefault(key, new[key])
     for room in entry.get_subentries_of_type(SUBENTRY_ROOM):
         overrides = carry_over_comfortable_range(room.data[CONF_OVERRIDES])
         hass.config_entries.async_update_subentry(
             entry, room, data={**room.data, CONF_OVERRIDES: overrides}
         )
-    hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
     return True
 
 

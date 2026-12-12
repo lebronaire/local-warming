@@ -33,9 +33,9 @@ It's free and runs on your own Home Assistant. Each room is a standard `climate`
 
 ## What the remote can't do
 
-- **Look outside.** A wall controller only knows the air at its own sensor, so its Auto holds one temperature from both sides and can end up heating a room it just cooled. Local Warming knows what the weather is doing to the room. Hot outside, it is quick to cool and slow to heat, because a room that's a little cool warms up by itself. Cold outside, it is the other way round.
+- **Watch where the room is heading.** A wall controller only knows the air at its own sensor, so its Auto holds one temperature from both sides and can end up heating a room it just cooled. Local Warming keeps each room's last half hour of readings. A room that's a little warm and already cooling down by itself is left alone. So is a room the AC has just cooled a little too far: it isn't heated straight after.
 - **Mean the same thing every day.** 22 on the remote is one room on a muggy afternoon and another on a dry winter night. Set 22 here and it feels like 22 on both.
-- **Use less power.** A remote runs the AC until someone remembers it. Local Warming rests the AC while the room is comfortable, tries the fan before the compressor, leaves a room alone when the weather will fix it, and turns it off when everyone is out. Using less is a goal we build towards; measuring it is planned.
+- **Use less power.** A remote runs the AC until someone remembers it. Local Warming rests the AC while the room is comfortable, tries the fan before the compressor, leaves a room alone while it is getting there by itself, and turns it off when everyone is out. Using less is a goal we build towards; measuring it is planned.
 - **Say what it's doing.** A wall controller shows a number and a mode. The room card says whether the AC is cooling, resting or about to start, and what it is waiting for.
 - **Take orders from a dashboard, a voice or an automation.** Any thermostat card works, and each room's page lists every change and who made it.
 
@@ -54,8 +54,6 @@ And what it keeps:
 | The weather | Outside right now and over the last several days, from a weather forecast or an outdoor sensor (optional) |
 
 At 50% humidity, in still air, after a mild week, a room that feels like 22 has an air temperature of 22 °C. Humid air feels warmer and moving air feels cooler. People also dress for the week and get used to it, so after hot days the same target is held with slightly warmer air, and it feels the same.
-
-The weather right now does a second job: it tells Auto which way the room is being pushed, and so whether to be quick to cool or quick to heat.
 
 The sums are Standard Effective Temperature from ASHRAE 55, the comfort standard used for buildings. The family only ever sees "Feels like 22".
 
@@ -129,7 +127,7 @@ Each room gets a thermostat with a fire icon. Its temperature is what the room f
 <details>
 <summary>The finer points</summary>
 
-- **Warm weather** means it is hotter outside right now than the room feels, or it has been warm outside lately. How quick and how slow Auto is are settings. With no weather forecast or outdoor sensor, or while that source isn't giving a reading, Auto is quick both ways.
+- **Getting there by itself** means the room feels at least 0.1 °C closer to its target than half an hour ago, with the AC not heating or cooling in that time. Such a room is left alone until it is 2 °C off. So is a room the AC heated or cooled past its target in the last hour. Both distances are settings, and the room card says which applies ("Cooling down by itself. Cooling starts at 24°."). After a restart there is nothing to compare with yet, so the AC starts at the nearer distance.
 - **Heating soon, Cooling soon.** Going straight from heating to cooling can damage an AC, so Auto waits a few minutes first. The room card counts down and says why. **Switch now** skips the wait once.
 - **Away.** Until the AC goes off, the room card counts down ("Away in 4:32"). Turn a room on from your phone while everyone is out and it stays on. With nobody home to press the remote, a change on the AC itself doesn't count, and the AC goes off again.
 - **Fan on hot days** needs an AC with a fan only mode and a weather forecast or outdoor sensor.
@@ -239,25 +237,23 @@ All settings are in the panel, and the defaults suit most houses. Set one for th
 
 | Setting | Default | What it does |
 |---|---|---|
-| In warm weather, cool when over by | 0.5 °C | How far over the target it can feel before cooling starts |
-| In warm weather, heat when under by | 2 °C | How far under the target it can feel before heating starts |
-| In cold weather, heat when under by | 0.5 °C | How far under the target it can feel before heating starts |
-| In cold weather, cool when over by | 2 °C | How far over the target it can feel before cooling starts |
+| Cool or heat when off by | 0.5 °C | How far from the target it can feel, over or under, before the AC starts |
+| While the room is getting there by itself, wait until off by | 2 °C | How far off a room cooling down or warming up by itself can get before the AC starts. The same for a room the AC has just heated or cooled past its target |
 | What people do here | Sitting | Sleeping, Sitting or Moving about. Changes how much humidity and air movement count |
 | Temperature range | 16 to 28 °C | The lowest and highest anyone can pick, and the limits of what the AC is sent |
 | Wait after everyone leaves | 5 minutes | How long everyone is out before the AC goes off |
 | Adjust for the weather | On | After hot days rooms are kept a bit warmer; after cold days, a bit cooler |
 | Strength | 0.15 | Change inside for each 1° change outside |
-| No adjustment at | 20 °C | The recent outdoor average that changes nothing. At or above it, the weather counts as warm |
+| No adjustment at | 20 °C | The recent outdoor average that changes nothing |
 | Largest adjustment | 2 °C | The most the weather can move a room, warmer or cooler |
 | Fan on hot days | On | Runs the fan in a comfortable room when it's hotter outside |
 | Hotter outside by | 2 °C | How much hotter outside before that fan starts |
 | The AC blows on where people sit | Off | For a room where it does. Air movement then counts for more |
 | Wait between heating and cooling | 5 minutes | Protects the AC's compressor |
 
-A house that uses °F gets its own round defaults, such as targets from 60 to 82 °F, and cooling in warm weather from 1 °F over the target.
+A house that uses °F gets its own round defaults, such as targets from 60 to 82 °F, and an AC that starts 1 °F from the target.
 
-Updating from a version with one Comfortable range setting keeps your value: it becomes the two near distances (cooling in warm weather, heating in cold weather). Set all four to the same number to start the AC either way at that distance, whatever the weather.
+Updating from a version with one Comfortable range setting keeps your value: it becomes "Cool or heat when off by". Set both distances to the same number to start the AC at that distance every time, as an ordinary thermostat does.
 
 </details>
 

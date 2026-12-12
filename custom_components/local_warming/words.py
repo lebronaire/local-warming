@@ -37,11 +37,14 @@ REASONS = {
     "fan_enough": "The fan is enough for now.",
     "fan_hot_outside": "Fan on. It's hotter outside.",
 }
-# An AC that is resting: the weather, then where it starts, the nearer side first.
+# An AC that is resting: why a side of the comfortable range is at the far side, where
+# one is, then where the AC starts (controller.ComfortableRange.why).
 RESTING = {
-    "warm_weather": ("Warm weather. ", ("cool", "heat")),
-    "cold_weather": ("Cold weather. ", ("heat", "cool")),
-    "no_weather": ("", ("cool", "heat")),
+    "idle": ("", ("cool", "heat")),
+    "cooling_down": ("Cooling down by itself. ", ("cool",)),
+    "warming_up": ("Warming up by itself. ", ("heat",)),
+    "just_heated": ("Just heated. ", ("cool",)),
+    "just_cooled": ("Just cooled. ", ("heat",)),
 }
 STARTS = {"cool": "cooling", "heat": "heating"}
 # The status a reason belongs under. Any other status says why by itself.
@@ -51,9 +54,11 @@ REASON_STATES = {
     "fan_first": "fan_only",
     "fan_enough": "fan_only",
     "fan_hot_outside": "fan_only",
-    "warm_weather": "idle",
-    "cold_weather": "idle",
-    "no_weather": "idle",
+    "idle": "idle",
+    "cooling_down": "idle",
+    "warming_up": "idle",
+    "just_heated": "idle",
+    "just_cooled": "idle",
 }
 
 # Everyone has left and the room hasn't gone Away yet, on a room's card
@@ -99,7 +104,9 @@ def reason(code: str, target: str, starts: dict[str, str]) -> str | None:
     """
     if code in REASONS:
         return REASONS[code].format(target=target)
-    weather, order = RESTING[code]
+    if not set(RESTING[code][1]) & set(starts):
+        code = "idle"  # the far side is one this AC never starts on
+    why, order = RESTING[code]
     said = [(STARTS[mode], starts[mode]) for mode in order if mode in starts]
     if not said:
         return None
@@ -107,7 +114,7 @@ def reason(code: str, target: str, starts: dict[str, str]) -> str | None:
     line = f"{what.capitalize()} starts at {where}"
     for what, where in others:
         line += f", {what} at {where}"
-    return f"{weather}{line}."
+    return f"{why}{line}."
 
 
 def describe_change(record: dict[str, Any], target: str | None = None) -> str:

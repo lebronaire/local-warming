@@ -27,6 +27,8 @@ def test_a_mode_without_a_name_reads_as_words():
 
 
 BOTH = {"cool": "22.5°", "heat": "20°"}
+NEAR = {"cool": "22.5°", "heat": "21.5°"}
+OVER = {"cool": "24°", "heat": "21.5°"}
 
 
 @pytest.mark.parametrize(
@@ -37,24 +39,15 @@ BOTH = {"cool": "22.5°", "heat": "20°"}
         ("fan_first", BOTH, "Fan first. Cooling starts if that isn't enough."),
         ("fan_enough", BOTH, "The fan is enough for now."),
         ("fan_hot_outside", BOTH, "Fan on. It's hotter outside."),
-        (
-            "warm_weather",
-            BOTH,
-            "Warm weather. Cooling starts at 22.5°, heating at 20°.",
-        ),
-        (
-            "cold_weather",
-            {"cool": "24°", "heat": "21.5°"},
-            "Cold weather. Heating starts at 21.5°, cooling at 24°.",
-        ),
-        (
-            "no_weather",
-            {"cool": "22.5°", "heat": "21.5°"},
-            "Cooling starts at 22.5°, heating at 21.5°.",
-        ),
-        ("cold_weather", {"cool": "24°"}, "Cold weather. Cooling starts at 24°."),
-        ("no_weather", {"heat": "21.5°"}, "Heating starts at 21.5°."),
-        ("warm_weather", {}, None),  # an AC with only a fan
+        ("idle", NEAR, "Cooling starts at 22.5°, heating at 21.5°."),
+        ("idle", {"heat": "21.5°"}, "Heating starts at 21.5°."),
+        ("cooling_down", OVER, "Cooling down by itself. Cooling starts at 24°."),
+        ("just_heated", OVER, "Just heated. Cooling starts at 24°."),
+        ("warming_up", BOTH, "Warming up by itself. Heating starts at 20°."),
+        ("just_cooled", BOTH, "Just cooled. Heating starts at 20°."),
+        # An AC that can't heat: the far side is one it never starts on.
+        ("just_cooled", {"cool": "22.5°"}, "Cooling starts at 22.5°."),
+        ("idle", {}, None),  # an AC with only a fan
     ],
 )
 def test_why_the_ac_is_doing_what_it_is(code, starts, line):

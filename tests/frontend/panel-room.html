@@ -23,15 +23,15 @@ const room = () => ({
     integration: { domain: "esphome", name: "ESPHome" } },
   weather: inControl ? { average: "24.1°", effect: "Feels 0.4° cooler" } : null,
   scale: { feels_like: 78, from: 25, to: 56.3 },
-  reason: !inControl ? null : cooling ? "Cooling until it feels like 23°." : "Warm weather. Cooling starts at 23.5°, heating at 21°.",
+  reason: !inControl ? null : cooling ? "Cooling until it feels like 23°." : "Just cooled. Heating starts at 21°.",
   ac: cooling ? { available: true, mode: "cool", mode_name: "Cool", setpoint: "22°", fan: "Low" } : { available: true, mode: "off", mode_name: "Off", setpoint: "22°", fan: "Low" },
   waiting: null,
   recent: history.slice(0, 5),
 });
-const config = { house: { outdoor_temperature: null, outdoor_humidity: null, people: [], settings: { warm_cool_over: 0.5, warm_heat_under: 2, outdoor_shift: false } },
+const config = { house: { outdoor_temperature: null, outdoor_humidity: null, people: [], settings: { near_side: 0.5, far_side: 2, outdoor_shift: false } },
   groups: [{ key: "comfort", title: "Comfort", description: "Tells Local Warming what feels right.", collapsed: false,
-    settings: [{ key: "warm_cool_over", label: "In warm weather, cool when over by", help: "How far over the target it can feel before cooling starts.", kind: "delta", options: [], min: 0.3, max: 4, step: 0.1, unit: "°C", row_with: "", row_label: "", more: [] },
-      { key: "warm_heat_under", label: "In warm weather, heat when under by", help: "How far under the target it can feel before heating starts. A room a little cool warms up by itself.", kind: "delta", options: [], min: 0.3, max: 4, step: 0.1, unit: "°C", row_with: "", row_label: "", more: [] }] }],
+    settings: [{ key: "near_side", label: "Cool or heat when off by", help: "How far from the target it can feel, over or under, before the AC starts.", kind: "delta", options: [], min: 0.3, max: 4, step: 0.1, unit: "°C", row_with: "", row_label: "", more: [] },
+      { key: "far_side", label: "While the room is getting there by itself, wait until off by", help: "A room cooling down or warming up by itself is left alone until it's this far off. So is a room the AC has just heated or cooled past its target.", kind: "delta", options: [], min: 0.3, max: 4, step: 0.1, unit: "°C", row_with: "", row_label: "", more: [] }] }],
   room_only_by_question: [], fan_speeds: [],
   rooms: [{ room_id: "lounge", name: "Lounge Room", ac: null, temperature_sensors: [], humidity_sensors: [], fan_speeds: {}, blows_on_people: false, people: null, overrides: {} }] };
 // As local_warming/room_events answers: 50 at a time, older than before.

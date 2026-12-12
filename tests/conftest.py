@@ -181,7 +181,7 @@ def make_entry(
     data: dict[str, Any] | None = None,
     options: dict[str, Any] | None = None,
     rooms: list[dict[str, Any]] | None = None,
-    minor_version: int = 2,
+    minor_version: int = 3,
 ) -> MockConfigEntry:
     rooms = [room_data()] if rooms is None else rooms
     return MockConfigEntry(
