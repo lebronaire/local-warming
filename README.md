@@ -181,7 +181,7 @@ Each room also has sensors and buttons, so your own cards can show everything th
 Local Warming's own card shows one room at a glance: what the AC is doing, what the room feels like, the target with − and +, the comfortable range as a green band, and a line saying why the AC is doing what it is. Tap the mode or the fan speed to change it. The card takes its colour from what the AC is doing, so a dashboard of rooms reads from across the kitchen.
 
 <p align="center">
-  <img alt="The Local Warming room card for a room that is cooling: it feels like 21.7 at 70% humidity, the target is 21, and a green band shows the comfortable range." width="420" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-card.png">
+  <img alt="The Local Warming room card for a room that is cooling: it feels like 21.7 at 70% humidity, the target is 21, a green band shows the comfortable range, and a line under it says it is cooling until it feels like 21." width="420" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-card.png">
 </p>
 
 Edit a dashboard, add a card and search for **Local Warming room**. Pick the room.
