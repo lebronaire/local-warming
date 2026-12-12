@@ -42,7 +42,7 @@ const states = [
     reason: "Just cooled. Heating starts at 21°." }, hass("auto")],
   ["Idle, cooling down by itself", { ...base, state: "idle", status: "Idle", feels_like: "24.2°", ac: off, scale: { feels_like: 65, from: 43.8, to: 75 },
     reason: "Cooling down by itself. Cooling starts at 25°." }, hass("auto")],
-  ["Idle, no outdoor source", { ...base, state: "idle", status: "Idle", feels_like: "23.2°", ac: off, scale: { feels_like: 52.5, from: 43.8, to: 56.3 },
+  ["Idle", { ...base, state: "idle", status: "Idle", feels_like: "23.2°", ac: off, scale: { feels_like: 52.5, from: 43.8, to: 56.3 },
     reason: "Cooling starts at 23.5°, heating at 22.5°." }, hass("auto")],
   ["Fan on a hot day", { ...base, state: "fan_only", status: "Fan only", feels_like: "23.1°", scale: { ...base.scale, feels_like: 51 }, reason: "Fan on. It's hotter outside." }, hass("auto")],
   ["Mode open", base, hass("auto"), "mode"],
