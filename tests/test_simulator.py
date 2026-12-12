@@ -39,6 +39,9 @@ class Simulation:
         default_factory=lambda: {"last_heating": LONG_AGO, "last_cooling": LONG_AGO}
     )
     fan_only_since: datetime | None = None
+    # Of outdoor temperature. None is a house with no outdoor source, which knows
+    # nothing of the weather.
+    running_average: float | None = None
     minutes: int = 0  # run so far
     log: list[dict] = field(default_factory=list)
 
@@ -76,6 +79,8 @@ class Simulation:
             ),
             fan_reach=tuple(feels - self.feels_like(speed) for speed in FAN_SPEEDS),
             fan_only_since=self.fan_only_since,
+            outdoor_temperature=None if self.running_average is None else self.outdoor,
+            running_average=self.running_average,
             **self.last_seen,
         )
         decision = controller.decide(room, now)
@@ -202,3 +207,69 @@ def test_waits_between_heating_and_cooling():
         (timedelta(minutes=10), "off"),
         (timedelta(minutes=15), "heat"),
     ]
+
+
+# --- With the weather ---
+
+
+def modes_sent(sim: Simulation) -> list[str]:
+    return [entry["decision"].mode for entry in sim.log if entry["decision"].mode]
+
+
+def gaps_when(sim: Simulation, mode: str) -> list[float]:
+    """How far from the target the room felt, in still air, each time mode was sent."""
+    return [
+        entry["still_air"] - sim.target
+        for entry in sim.log
+        if entry["decision"].mode == mode
+    ]
+
+
+@pytest.mark.parametrize(("average", "heated"), [(26.0, False), (None, True)])
+def test_a_room_just_cooled_on_a_hot_day_is_not_heated(average, heated):
+    """Cooled to 23, then the target goes up a degree. It is 34 outside: the room
+    warms up by itself. A house that knows nothing of the weather heats it."""
+    sim = Simulation(
+        room_temperature=29, outdoor=34, target=23, running_average=average
+    )
+    sim.run(hours=2)
+    sim.target = 24
+    sim.run(hours=4)
+    assert ("heat" in modes_sent(sim)) is heated
+    settled = [
+        entry for entry in sim.log if entry["time"] >= START + timedelta(hours=4)
+    ]
+    assert all(abs(entry["feels_like"] - sim.target) <= 1.0 for entry in settled)
+
+
+def test_a_cool_evening_in_a_hot_week_heats_only_a_room_that_gets_cold():
+    sim = Simulation(room_temperature=23, outdoor=15, target=23, running_average=26.0)
+    sim.run(hours=6)
+    heated = gaps_when(sim, "heat")
+    assert heated and all(gap < -2 for gap in heated)
+    assert set(modes_sent(sim)) == {"heat", "off"}
+
+
+def test_a_hot_day_in_a_cool_week_is_cooled_as_soon_as_ever():
+    sim = Simulation(room_temperature=23.8, outdoor=30, target=23, running_average=12.0)
+    sim.run(hours=6)
+    assert sim.log[0]["decision"].mode in ("cool", "fan_only")
+    assert "heat" not in modes_sent(sim)
+
+
+def test_a_room_the_winter_sun_warmed_is_left_to_cool_down():
+    """A degree over its target with 10 outside: it cools by itself, and is heated
+    once it is cold."""
+    sim = Simulation(room_temperature=24, outdoor=10, target=23, running_average=8.0)
+    sim.run(hours=6)
+    assert set(modes_sent(sim)) == {"heat", "off"}
+    assert all(gap < -0.5 for gap in gaps_when(sim, "heat"))
+
+
+@pytest.mark.parametrize("average", [26.0, 8.0])
+def test_the_weather_never_makes_the_ac_busier(average):
+    """Six hours of a hot afternoon or a cold night: as few changes as ever."""
+    scenario = "hot afternoon" if average > 20 else "cold night"
+    sim = Simulation(**SCENARIOS[scenario], running_average=average)
+    sim.run(hours=6)
+    test_makes_few_changes_to_the_ac(sim)

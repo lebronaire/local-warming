@@ -23,9 +23,10 @@ await import("/custom_components/local_warming/frontend/local-warming-room-card.
 const soon = () => new Date(Date.now() + 272000).toISOString();
 const base = { room_id: "x", name: "Lounge Room", state: "cool", status: "Cooling", in_control: true, thermostat_entity: "climate.x",
   feels_like: "25.1°", target: "23°", humidity: "58%", ac: { available: true, mode: "cool", mode_name: "Cool", fan: "Low" },
-  scale: { feels_like: 80, from: 37.5, to: 62.5 } };
+  scale: { feels_like: 80, from: 25, to: 56.3 }, reason: "Cooling until it feels like 23°." };
 const off = { available: true, mode: "off", mode_name: "Off" };
-const waiting = { ...base, state: "heat_soon", status: "Heating soon", switch_now_entity: "button.x",
+const quiet = { ...base, reason: null };
+const waiting = { ...quiet, state: "heat_soon", status: "Heating soon", switch_now_entity: "button.x",
   waiting: { text: "Heating in {time}", until: soon() } };
 const names = { auto: "Auto", cool: "Cool", heat: "Heat", fan_only: "Fan only", off: "Off", low: "Low", medium: "Medium", high: "High" };
 const hass = (mode, fan = "auto") => ({
@@ -36,19 +37,25 @@ const hass = (mode, fan = "auto") => ({
 });
 const states = [
   ["Cooling", base, hass("auto")],
-  ["Widest top row", { ...base, state: "fan_only", status: "Fan only", ac: { ...base.ac, fan: "Medium" } }, hass("auto")],
-  ["Idle, AC resting in Auto", { ...base, state: "idle", status: "Idle", feels_like: "23.2°", ac: off, scale: { ...base.scale, feels_like: 55 } }, hass("auto")],
+  ["Widest top row", { ...base, state: "fan_only", status: "Fan only", reason: "Fan first. Cooling starts if that isn't enough.", ac: { ...base.ac, fan: "Medium" } }, hass("auto")],
+  ["Idle in warm weather", { ...base, state: "idle", status: "Idle", feels_like: "22.2°", ac: off, scale: { ...base.scale, feels_like: 40 },
+    reason: "Warm weather. Cooling starts at 23.5°, heating at 21°." }, hass("auto")],
+  ["Idle in cold weather", { ...base, state: "idle", status: "Idle", feels_like: "24.2°", ac: off, scale: { feels_like: 65, from: 43.8, to: 75 },
+    reason: "Cold weather. Heating starts at 22.5°, cooling at 25°." }, hass("auto")],
+  ["Idle, no outdoor source", { ...base, state: "idle", status: "Idle", feels_like: "23.2°", ac: off, scale: { feels_like: 52.5, from: 43.8, to: 56.3 },
+    reason: "Cooling starts at 23.5°, heating at 22.5°." }, hass("auto")],
+  ["Fan on a hot day", { ...base, state: "fan_only", status: "Fan only", feels_like: "23.1°", scale: { ...base.scale, feels_like: 51 }, reason: "Fan on. It's hotter outside." }, hass("auto")],
   ["Mode open", base, hass("auto"), "mode"],
   ["Fan open", base, hass("auto"), "fan"],
   ["Waiting to switch", waiting, hass("auto")],
-  ["Everyone has left", { ...base, away_soon: { text: "Away in {time}", until: soon() } }, hass("auto")],
-  ["Manual", { ...base, state: "manual", status: "Manual" }, hass("cool", "high")],
-  ["Away", { ...base, state: "away", status: "Away", ac: off }, hass("auto")],
-  ["Off", { ...base, state: "off", status: "Off", ac: off }, hass("off")],
-  ["Stopped", { ...base, state: "stopped", status: "Stopped", ac: off, resume_entity: "button.r" }, hass("auto")],
-  ["Offline", { ...base, state: "offline", status: "Offline", ac: { available: false } }, hass("auto")],
-  ["No reading", { ...base, state: "no_reading", status: "No reading", feels_like: null, scale: null, ac: off }, hass("auto")],
-  ["Disabled", { ...base, state: "normal_ac", status: "Disabled", in_control: false }, hass("cool")],
+  ["Everyone has left", { ...quiet, away_soon: { text: "Away in {time}", until: soon() } }, hass("auto")],
+  ["Manual", { ...quiet, state: "manual", status: "Manual" }, hass("cool", "high")],
+  ["Away", { ...quiet, state: "away", status: "Away", ac: off }, hass("auto")],
+  ["Off", { ...quiet, state: "off", status: "Off", ac: off }, hass("off")],
+  ["Stopped", { ...quiet, state: "stopped", status: "Stopped", ac: off, resume_entity: "button.r" }, hass("auto")],
+  ["Offline", { ...quiet, state: "offline", status: "Offline", ac: { available: false } }, hass("auto")],
+  ["No reading", { ...quiet, state: "no_reading", status: "No reading", feels_like: null, scale: null, ac: off }, hass("auto")],
+  ["Disabled", { ...quiet, state: "normal_ac", status: "Disabled", in_control: false }, hass("cool")],
 ];
 for (const width of [400, 380, 240]) {
   const section = document.createElement("section");

@@ -28,6 +28,34 @@ WAITS = {
     "cool": "Cooling starts in {time}. Going straight from heating to cooling can damage the AC.",
 }
 
+# Why the AC is doing what it is in Auto, under the comfortable range on a room's card
+# (controller.Decision.reason). The status each one goes with is in REASON_STATES.
+REASONS = {
+    "cooling": "Cooling until it feels like {target}.",
+    "heating": "Heating until it feels like {target}.",
+    "fan_first": "Fan first. Cooling starts if that isn't enough.",
+    "fan_enough": "The fan is enough for now.",
+    "fan_hot_outside": "Fan on. It's hotter outside.",
+}
+# An AC that is resting: the weather, then where it starts, the nearer side first.
+RESTING = {
+    "warm_weather": ("Warm weather. ", ("cool", "heat")),
+    "cold_weather": ("Cold weather. ", ("heat", "cool")),
+    "no_weather": ("", ("cool", "heat")),
+}
+STARTS = {"cool": "cooling", "heat": "heating"}
+# The status a reason belongs under. Any other status says why by itself.
+REASON_STATES = {
+    "cooling": "cool",
+    "heating": "heat",
+    "fan_first": "fan_only",
+    "fan_enough": "fan_only",
+    "fan_hot_outside": "fan_only",
+    "warm_weather": "idle",
+    "cold_weather": "idle",
+    "no_weather": "idle",
+}
+
 # Everyone has left and the room hasn't gone Away yet, on a room's card
 # (room.RoomRunner.away_at). {time} is where the card counts down.
 # A few words, so they fit beside the mode and fan.
@@ -62,6 +90,24 @@ STATUS = {
 
 def mode_name(mode: str) -> str:
     return MODE_NAMES.get(mode, mode.replace("_", " ").capitalize())
+
+
+def reason(code: str, target: str, starts: dict[str, str]) -> str | None:
+    """Why the AC is doing what it is, in one line.
+
+    starts is where cooling and heating start, for each the AC can do: {"cool": "22.5°"}.
+    """
+    if code in REASONS:
+        return REASONS[code].format(target=target)
+    weather, order = RESTING[code]
+    said = [(STARTS[mode], starts[mode]) for mode in order if mode in starts]
+    if not said:
+        return None
+    (what, where), *others = said
+    line = f"{what.capitalize()} starts at {where}"
+    for what, where in others:
+        line += f", {what} at {where}"
+    return f"{weather}{line}."
 
 
 def describe_change(record: dict[str, Any], target: str | None = None) -> str:

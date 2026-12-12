@@ -35,11 +35,6 @@ async def start(hass: HomeAssistant, **room):
     return entry
 
 
-async def test_each_room_has_a_local_warming_switch_on_by_default(hass, fake_ac):
-    await start(hass)
-    assert hass.states.get(CONTROL).state == "on"
-
-
 async def test_a_rooms_entities_are_named_apart_from_an_ac_with_the_rooms_name(
     hass, fake_ac
 ):
@@ -51,6 +46,7 @@ async def test_a_rooms_entities_are_named_apart_from_an_ac_with_the_rooms_name(
 
 async def test_off_leaves_the_ac_as_it_is_and_shows_it(hass, fake_ac: FakeAc):
     await start(hass)
+    assert hass.states.get(CONTROL).state == "on"  # as every room starts
     fake_ac.calls.clear()
     events = async_capture_events(hass, EVENT_CHANGE)
     fake_ac._attr_current_temperature = 24.5

@@ -150,9 +150,12 @@ class Snapshot:
     room_temperature: float | None = None
     humidity: float | None = None
     shift: float = 0.0
+    running_average: float | None = None  # of outdoor temperature, °C
     # In still air, as on the lowest fan speed: what people see and what control goes
     # by, so nothing the AC's fan does moves the number.
     feels_like: float | None = None
+    # How far from the target the room may feel, for the weather right now.
+    comfortable: controller.ComfortableRange | None = None
 
 
 # The safety stop: more of Local Warming's own commands to one AC
@@ -335,6 +338,11 @@ class RoomRunner:
     @property
     def shift(self) -> float:
         return self.snapshot.shift
+
+    @property
+    def comfortable(self) -> controller.ComfortableRange | None:
+        """The comfortable range for the weather right now; None with no reading."""
+        return self.snapshot.comfortable
 
     @property
     def no_reading(self) -> bool:
@@ -608,6 +616,14 @@ class RoomRunner:
             feels_like = self._feels_like(
                 room_temperature, room_humidity, shift, fan_speeds, None
             )
+        outdoor_temperature = celsius(
+            self.hass, states.get(self.house.outdoor_temperature or "")
+        )
+        comfortable = None
+        if feels_like is not None:
+            comfortable = controller.comfortable_range(
+                self._controller_settings(), feels_like, outdoor_temperature, average
+            )
         return Snapshot(
             time=now,
             ac=ac,
@@ -625,13 +641,13 @@ class RoomRunner:
             people_moved=max(
                 (state.last_changed for state in where.values() if state), default=None
             ),
-            outdoor_temperature=celsius(
-                self.hass, states.get(self.house.outdoor_temperature or "")
-            ),
+            outdoor_temperature=outdoor_temperature,
             room_temperature=room_temperature,
             humidity=room_humidity,
             shift=shift,
+            running_average=average,
             feels_like=feels_like,
+            comfortable=comfortable,
         )
 
     def _feels_like(
@@ -737,6 +753,7 @@ class RoomRunner:
             switch_now_at=self.switch_now_at,
             fan_only_since=self.fan_only_since,
             outdoor_temperature=seen.outdoor_temperature,
+            running_average=seen.running_average,
             settings=self._controller_settings(),
             **self.last_seen,
         )
@@ -821,7 +838,11 @@ class RoomRunner:
     def _controller_settings(self) -> controller.Settings:
         s = self.settings
         return controller.Settings(
-            tolerance=s["tolerance"],
+            warm_cool_over=s["warm_cool_over"],
+            warm_heat_under=s["warm_heat_under"],
+            cold_cool_over=s["cold_cool_over"],
+            cold_heat_under=s["cold_heat_under"],
+            zero_point=s["shift_zero_point"],
             switch_wait=timedelta(minutes=s["switch_wait"]),
             fan_when_hot_outside=s["hot_outside_fan"]
             and self.house.outdoor_temperature is not None,

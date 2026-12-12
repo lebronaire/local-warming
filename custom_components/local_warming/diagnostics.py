@@ -1,5 +1,6 @@
 """Diagnostics download: settings, room state and the full history."""
 
+from dataclasses import asdict
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -51,5 +52,7 @@ def _room(room: RoomRunner) -> dict[str, Any]:
         "feels_like": room.feels_like,
         "mode": room.mode,
         "fan_mode": room.fan_mode,
+        "comfortable": None if room.comfortable is None else asdict(room.comfortable),
+        "reason": room.decision.reason if room.decision else None,
         "history": async_redact_data(room.history.records, PRIVATE),
     }

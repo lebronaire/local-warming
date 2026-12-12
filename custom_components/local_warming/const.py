@@ -79,7 +79,10 @@ AC_RANGE_HELP = (
 # Local Warming defaults, copied into a new house.
 # fmt: off
 SETTINGS: tuple[Setting, ...] = (
-    Setting("tolerance", 0.5, Kind.DELTA, "comfort", 0.3, 3, 0.1, "Comfortable range", "How far from the target it can feel before the AC changes.", fahrenheit=(1, 0.5, 5, 0.5)),
+    Setting("warm_cool_over", 0.5, Kind.DELTA, "comfort", 0.3, 4, 0.1, "In warm weather, cool when over by", "How far over the target it can feel before cooling starts.", fahrenheit=(1, 0.5, 7, 0.5)),
+    Setting("warm_heat_under", 2.0, Kind.DELTA, "comfort", 0.3, 4, 0.1, "In warm weather, heat when under by", "How far under the target it can feel before heating starts. A room a little cool warms up by itself.", fahrenheit=(4, 0.5, 7, 0.5)),
+    Setting("cold_heat_under", 0.5, Kind.DELTA, "comfort", 0.3, 4, 0.1, "In cold weather, heat when under by", "How far under the target it can feel before heating starts.", fahrenheit=(1, 0.5, 7, 0.5)),
+    Setting("cold_cool_over", 2.0, Kind.DELTA, "comfort", 0.3, 4, 0.1, "In cold weather, cool when over by", "How far over the target it can feel before cooling starts. A room a little warm cools down by itself.", fahrenheit=(4, 0.5, 7, 0.5)),
     Setting("activity", 1.1, Kind.CHOICE, "comfort", label="What people do here", options=((0.8, "Sleeping"), (1.1, "Sitting"), (1.4, "Moving about"))),
     Setting("target_min", 16.0, Kind.TEMPERATURE, "ac", 5, 35, 0.5, "Lowest temperature", "The lowest and highest Local Warming sets the AC, and the range anyone can pick. Check it on the AC itself.", fahrenheit=(60, 40, 95, 1), row_with="target_max", row_label="Temperature range", more=AC_RANGE_HELP),
     Setting("target_max", 28.0, Kind.TEMPERATURE, "ac", 5, 35, 0.5, "Highest temperature", fahrenheit=(82, 40, 95, 1)),
@@ -87,7 +90,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("top_air_speed", 0.2, Kind.NUMBER, "advanced", 0.1, 1, 0.05, "Air speed at the highest fan speed", "Metres per second. 0.2 if the AC doesn't blow on people, 0.3 if it does.", ),
     Setting("outdoor_shift", True, Kind.SWITCH, "outdoor", label="Adjust for the weather", help="After hot days, rooms are kept a bit warmer; after cold days, a bit cooler."),
     Setting("shift_strength", 0.15, Kind.NUMBER, "outdoor", 0, 0.5, 0.01, "Strength", "Change inside for each 1° change outside. 0.15: 10° hotter outside, 1.5° warmer inside.", shown_when="outdoor_shift"),
-    Setting("shift_zero_point", 20.0, Kind.TEMPERATURE, "outdoor", 0, 35, 0.5, "No adjustment at", "No change when the recent outside average is this.", fahrenheit=(68, 32, 95, 1), shown_when="outdoor_shift"),
+    Setting("shift_zero_point", 20.0, Kind.TEMPERATURE, "outdoor", 0, 35, 0.5, "No adjustment at", "No change when the recent outside average is this. At or above it, the weather counts as warm.", fahrenheit=(68, 32, 95, 1)),
     Setting("shift_cap", 2.0, Kind.DELTA, "outdoor", 0, 5, 0.1, "Largest adjustment", "Never adjusts more than this, warmer or cooler.", fahrenheit=(4, 0, 9, 0.5), shown_when="outdoor_shift"),
     Setting("hot_outside_fan", True, Kind.SWITCH, "outdoor", label="Fan on hot days", help="In Auto, when it's hotter outside than the room feels, the AC runs its fan, even when the room feels right."),
     Setting("hot_outside_by", 2.0, Kind.DELTA, "outdoor", 0.5, 10, 0.5, "Hotter outside by", "The fan starts once it's this much hotter outside. It stops once it's a little less hot.", fahrenheit=(4, 1, 18, 1), shown_when="hot_outside_fan"),
@@ -96,6 +99,22 @@ SETTINGS: tuple[Setting, ...] = (
 # fmt: on
 SETTINGS_BY_KEY = {setting.key: setting for setting in SETTINGS}
 DEFAULTS = {setting.key: setting.default for setting in SETTINGS}
+
+# Once one setting, the same distance both sides of the target. A saved value
+# carries over to the two near sides, where the AC still starts as soon as it did.
+OLD_COMFORTABLE_RANGE = "tolerance"
+NEAR_SIDES = ("warm_cool_over", "cold_heat_under")
+FAR_SIDES = ("warm_heat_under", "cold_cool_over")
+
+
+def carry_over_comfortable_range(saved: dict[str, Any]) -> dict[str, Any]:
+    """Saved settings with the old comfortable range moved to the two near sides."""
+    saved = dict(saved)
+    if OLD_COMFORTABLE_RANGE in saved:
+        value = saved.pop(OLD_COMFORTABLE_RANGE)
+        for key in NEAR_SIDES:
+            saved.setdefault(key, value)
+    return saved
 
 
 # Common AC fan speed names and the Local Warming fan speed they most likely are.

@@ -15,9 +15,17 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
-from .const import DOMAIN, SIGNAL_STATUS, SUBENTRY_ROOM
+from .const import (
+    CONF_OVERRIDES,
+    DOMAIN,
+    FAR_SIDES,
+    SIGNAL_STATUS,
+    SUBENTRY_ROOM,
+    carry_over_comfortable_range,
+)
 from .house import House
 from .room import RoomRunner
+from .units import defaults
 
 PLATFORMS = [Platform.BUTTON, Platform.CLIMATE, Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -57,6 +65,25 @@ class LocalWarmingData:
 
 
 type LocalWarmingConfigEntry = ConfigEntry[LocalWarmingData]
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Bring a house saved by an older version up to date.
+
+    One step so far, to minor version 2: the comfortable range became four start
+    points, by the weather.
+    """
+    options = carry_over_comfortable_range(entry.options)
+    new = defaults(hass)
+    for key in FAR_SIDES:
+        options.setdefault(key, new[key])
+    for room in entry.get_subentries_of_type(SUBENTRY_ROOM):
+        overrides = carry_over_comfortable_range(room.data[CONF_OVERRIDES])
+        hass.config_entries.async_update_subentry(
+            entry, room, data={**room.data, CONF_OVERRIDES: overrides}
+        )
+    hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    return True
 
 
 async def async_setup_entry(

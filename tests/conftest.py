@@ -181,11 +181,13 @@ def make_entry(
     data: dict[str, Any] | None = None,
     options: dict[str, Any] | None = None,
     rooms: list[dict[str, Any]] | None = None,
+    minor_version: int = 2,
 ) -> MockConfigEntry:
     rooms = [room_data()] if rooms is None else rooms
     return MockConfigEntry(
         domain=DOMAIN,
         title="Home",
+        minor_version=minor_version,
         data=data or {},
         options=DEFAULTS if options is None else options,
         subentries_data=[

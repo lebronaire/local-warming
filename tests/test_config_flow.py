@@ -32,7 +32,8 @@ async def test_a_fahrenheit_house_gets_round_fahrenheit_defaults(hass: HomeAssis
     # Stored in °C: 60°F, 82°F, ±1°F, 68°F, 4°F.
     assert options["target_min"] == 15.56
     assert options["target_max"] == 27.78
-    assert options["tolerance"] == 0.56
+    assert options["warm_cool_over"] == options["cold_heat_under"] == 0.56
+    assert options["warm_heat_under"] == options["cold_cool_over"] == 2.22
     assert options["shift_zero_point"] == 20.0
     assert options["shift_cap"] == 2.22
     assert options["shift_strength"] == DEFAULTS["shift_strength"]  # not a temperature

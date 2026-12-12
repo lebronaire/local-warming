@@ -730,8 +730,7 @@ class LocalWarmingPanel extends HTMLElement {
     if (setting.kind === "choice") return setting.options.find((o) => o.value === value)?.label ?? value;
     if (setting.kind === "switch") return value ? "On" : "Off";
     const unit = setting.unit === "°C" || setting.unit === "°F" ? "°" : setting.unit ? ` ${setting.unit}` : "";
-    const sign = setting.key === "tolerance" ? "±" : "";
-    return `${sign}${Number(value).toFixed(decimals(setting))}${unit}`;
+    return `${Number(value).toFixed(decimals(setting))}${unit}`;
   }
 
   // A setting's value on the page being edited: a room's own, else the house's.

@@ -13,7 +13,7 @@ The amount subtracted from feels-like to account for recent outdoor weather (dre
 _Avoid_: outdoor offset, adaptive offset
 
 **Running average**:
-The weighted mean of recent daily outdoor temperatures that drives the outdoor shift.
+The weighted mean of recent daily outdoor temperatures that drives the outdoor shift, and says whether it has been warm lately (warm weather).
 
 ## Control
 
@@ -26,12 +26,30 @@ The temperature Local Warming sends to the AC to deliver the target.
 _Avoid_: target
 
 **Comfortable range**:
-The range either side of the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target.
-Shown as the green band on the card. Its setting's key in code is `tolerance`.
+The range around the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target. Narrow on the side the weather is pushing the room, wide on the other.
+Shown as the green band on the card. Four settings: how far over the target cooling starts and how far under it heating starts, each for warm weather and for cold weather.
 _Avoid_: tolerance, the band, deadband, hysteresis
 
+**Warm weather**:
+It is hotter outside right now than the room feels, or the running average is at or above its zero point. Auto is then quick to cool and slow to heat. Worked out afresh at every check.
+_Avoid_: summer, cooling season, hot spell
+
+**Cold weather**:
+Any time that isn't warm weather. Auto is then quick to heat and slow to cool. With no outdoor reading right now, or no running average yet, it is neither: nothing says which way the weather is pushing, and Auto is quick both ways.
+_Avoid_: winter, heating season
+
+**Near side**, **far side**:
+The side of the comfortable range where the AC starts closer to the target, and the other side. With the defaults the near side is the one the weather is pushing.
+
+**Close to the target**:
+No further from the target, either way, than the near side reaches. Narrower than the comfortable range.
+
+**Reason**:
+The line on a room's card that says why the AC is doing what it is doing, in a room Local Warming runs in Auto.
+_Avoid_: explanation, hint, tooltip
+
 **Fan on hot days**:
-In Auto, the AC on fan only at its lowest speed in a comfortable room, because it is hotter outside than the room feels. A setting, with how much hotter as a second setting.
+In Auto, the AC on fan only at its lowest speed in a room close to its target, because it is hotter outside than the room feels. A setting, with how much hotter as a second setting.
 
 **Forced mode**:
 Heat, Cool or Fan only, picked by a person, which Local Warming keeps instead of choosing the mode itself.
@@ -141,5 +159,5 @@ The admin-only Local Warming page in Home Assistant's sidebar: every room's card
 _Avoid_: dashboard, config flow, options
 
 **Room card**:
-Local Warming's own dashboard card for one room: status (what the AC is doing), feels-like, target, comfortable range, the room's mode and fan speed to pick from, and Switch now. The panel shows the same card for each room.
+Local Warming's own dashboard card for one room: status (what the AC is doing), feels-like, target, comfortable range, the reason, the room's mode and fan speed to pick from, and Switch now. The panel shows the same card for each room.
 _Avoid_: widget, tile, custom card

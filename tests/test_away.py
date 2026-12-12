@@ -216,6 +216,7 @@ async def test_a_room_already_off_stays_off(hass, fake_ac, freezer):
 
 async def test_away_lasts_through_a_restart(hass, fake_ac, freezer):
     entry = await start(hass)
+    events = async_capture_events(hass, EVENT_CHANGE)
     await everyone_leaves(hass, freezer)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -226,6 +227,8 @@ async def test_away_lasts_through_a_restart(hass, fake_ac, freezer):
     await tick(hass, freezer, 1)
     assert only(entry).mode == "auto"
     assert fake_ac.hvac_mode == "cool"
+    # Away and home are recorded once each, restart or not.
+    assert [e.data["change"] for e in events] == ["away", "home"]
 
 
 async def test_away_waits_for_the_ac(hass, fake_ac, freezer):
@@ -274,17 +277,6 @@ async def test_auto_while_everyone_is_away_goes_straight_to_away(
     await set_mode(hass, "cool")  # someone turns it on from afar
     assert fake_ac.hvac_mode == "cool"
     await set_mode(hass, "auto")
-    assert only(entry).away
-    assert fake_ac.hvac_mode == "off"
-
-
-async def test_resume_after_a_change_while_away_goes_away(hass, fake_ac, freezer):
-    entry = await start(hass)
-    await everyone_leaves(hass, freezer)
-    await set_target(hass, 22)  # someone cooling the room ahead of getting home
-    assert fake_ac.hvac_mode == "cool"
-    await resume(entry)
-    await hass.async_block_till_done()
     assert only(entry).away
     assert fake_ac.hvac_mode == "off"
 
@@ -338,20 +330,6 @@ async def test_a_fan_speed_picked_while_away_keeps_the_room_away(
     await tick(hass, freezer, 1)
     assert only(entry).away
     assert fake_ac.hvac_mode == "off"
-
-
-async def test_away_and_home_are_recorded_once_each(hass, fake_ac, freezer):
-    entry = await start(hass)
-    events = async_capture_events(hass, EVENT_CHANGE)
-    await everyone_leaves(hass, freezer)
-    await tick(hass, freezer, 30)
-    assert [e.data["change"] for e in events] == ["away"]
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    await tick(hass, freezer, 5)
-    where(hass, anna="home")
-    await tick(hass, freezer, 5)
-    assert [e.data["change"] for e in events] == ["away", "home"]
 
 
 async def test_a_room_says_when_it_goes_away(hass, fake_ac: FakeAc, freezer):

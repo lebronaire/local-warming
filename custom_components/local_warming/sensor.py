@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import LocalWarmingConfigEntry, words
 from .entity import RoomEntity
 from .room import RoomRunner
-from .status import room_state
+from .status import reason, room_state
 from .units import house_temperature
 
 
@@ -97,16 +97,23 @@ class StatusSensor(RoomEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         room = self.room
         decision = room.decision
-        tolerance = room.settings["tolerance"]
-        has_range = room.in_control and room.target is not None
+        comfortable = room.comfortable
+        has_range = (
+            room.in_control and room.target is not None and comfortable is not None
+        )
         hass = self.hass
         return {
-            "comfortable_from": house_temperature(hass, room.target - tolerance)
+            "comfortable_from": house_temperature(
+                hass, room.target - comfortable.heat_under
+            )
             if has_range
             else None,
-            "comfortable_to": house_temperature(hass, room.target + tolerance)
+            "comfortable_to": house_temperature(
+                hass, room.target + comfortable.cool_over
+            )
             if has_range
             else None,
+            "reason": reason(hass, room) if room.in_control else None,
             "waiting_until": decision.switch_at.isoformat()
             if decision and decision.waiting_for
             else None,

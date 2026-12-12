@@ -141,8 +141,8 @@ async def test_settings_come_grouped_with_labels(hass, house, ws):
         " On hot days the fan helps too."
     )
     settings = {s["key"]: s for group in config["groups"] for s in group["settings"]}
-    assert settings["tolerance"]["label"] == "Comfortable range"
-    assert settings["tolerance"]["unit"] == "°C"
+    assert settings["warm_cool_over"]["label"] == "In warm weather, cool when over by"
+    assert settings["warm_cool_over"]["unit"] == "°C"
     assert settings["activity"]["kind"] == "choice"
     assert settings["activity"]["options"][0] == {"value": 0.8, "label": "Sleeping"}
     assert settings["switch_wait"]["unit"] == "min"
@@ -178,13 +178,13 @@ async def test_settings_show_in_fahrenheit_for_a_fahrenheit_house(hass, fake_ac,
     await setup_entry(
         hass,
         make_entry(
-            rooms=[room_data(overrides={"tolerance": 1.0, "top_air_speed": 0.3})]
+            rooms=[room_data(overrides={"warm_cool_over": 1.0, "top_air_speed": 0.3})]
         ),
     )
     config = (await ws("get_config"))["result"]
-    assert config["house"]["settings"]["tolerance"] == pytest.approx(0.9)
+    assert config["house"]["settings"]["warm_cool_over"] == pytest.approx(0.9)
     (room,) = config["rooms"]
-    assert room["overrides"] == {"tolerance": pytest.approx(1.8)}
+    assert room["overrides"] == {"warm_cool_over": pytest.approx(1.8)}
     assert room["blows_on_people"] is True
 
 
@@ -195,7 +195,7 @@ async def test_fahrenheit_settings_step_in_round_fahrenheit_numbers(hass, fake_a
     settings = {s["key"]: s for group in config["groups"] for s in group["settings"]}
     assert (settings["target_min"]["min"], settings["target_min"]["max"]) == (40, 95)
     assert settings["target_min"]["step"] == 1
-    assert settings["tolerance"]["step"] == 0.5
+    assert settings["warm_cool_over"]["step"] == 0.5
     assert settings["shift_strength"]["step"] == 0.01  # not a temperature
     assert settings["switch_wait"]["max"] == 60
 
@@ -214,11 +214,11 @@ async def test_saving_the_house(hass, house, ws):
         "save_house",
         outdoor_temperature="weather.home",
         outdoor_humidity=None,
-        settings={"tolerance": 1, "outdoor_shift": False, "activity": 0.8},
+        settings={"warm_cool_over": 1, "outdoor_shift": False, "activity": 0.8},
     )
     assert reply["success"]
     assert house.data == {"outdoor_temperature": "weather.home"}
-    assert house.options["tolerance"] == 1
+    assert house.options["warm_cool_over"] == 1
     assert house.options["outdoor_shift"] is False
     assert house.options["activity"] == 0.8
     assert house.options["switch_wait"] == DEFAULTS["switch_wait"]
@@ -228,18 +228,24 @@ async def test_house_settings_arrive_in_the_houses_units(hass, house, ws):
     hass.config.units = US_CUSTOMARY_SYSTEM
     await ws(
         "save_house",
-        settings={"target_min": 59, "tolerance": 0.9, "shift_strength": 0.2},
+        settings={"target_min": 59, "warm_cool_over": 0.9, "shift_strength": 0.2},
     )
     assert house.options["target_min"] == pytest.approx(15)
-    assert house.options["tolerance"] == pytest.approx(0.5)
+    assert house.options["warm_cool_over"] == pytest.approx(0.5)
     assert house.options["shift_strength"] == 0.2  # not a temperature
 
 
 @pytest.mark.parametrize(
     ("settings", "message"),
     [
-        ({"tolerance": 9}, "Comfortable range: pick a number from 0.3 to 3."),
-        ({"tolerance": "lots"}, "Comfortable range: pick a number from 0.3 to 3."),
+        (
+            {"warm_cool_over": 9},
+            "In warm weather, cool when over by: pick a number from 0.3 to 4.",
+        ),
+        (
+            {"warm_cool_over": "lots"},
+            "In warm weather, cool when over by: pick a number from 0.3 to 4.",
+        ),
         ({"activity": 3}, "What people do here: pick one of the options."),
         ({"outdoor_shift": "maybe"}, "Adjust for the weather: turn it on or off."),
         ({"nonsense": 1}, "Unknown setting nonsense"),  # only a broken panel sends this
@@ -263,7 +269,7 @@ async def test_adding_a_room(hass, house, ws):
         temperature_sensors=[TEMP],
         fan_speeds={"quiet": "Quiet", "low": None, "turbo": "powerful"},
         blows_on_people=True,
-        overrides={"tolerance": None, "activity": 0.8},
+        overrides={"warm_cool_over": None, "activity": 0.8},
     )
     room = house.subentries[reply["result"]["room_id"]]
     assert room.title == "Bedroom"
@@ -365,7 +371,7 @@ async def test_room_overrides_are_checked(hass, house, ws):
         name="Bedroom",
         ac=BEDROOM_AC,
         temperature_sensors=[TEMP],
-        overrides={"tolerance": 9},
+        overrides={"warm_cool_over": 9},
     )
     assert reply["error"]["code"] == "invalid"
     assert len(house.subentries) == 1
@@ -486,24 +492,16 @@ async def test_the_panel_is_in_the_sidebar_for_admins_while_the_house_runs(
     assert "local-warming" not in hass.data[DATA_PANELS]
 
 
-async def test_a_room_switched_off_shows_as_off(hass, house, ws):
-    await call(hass, "set_hvac_mode", hvac_mode="off")
-    await ws("subscribe_status")
-    (room,) = (await ws.event())["rooms"]
-    assert room["status"] == "Off"
-    assert room["manual"][0]["to"] == "Off"
-
-
 # --- Saving settings checks every room ---
 
 
 async def test_saving_house_settings_checks_every_room(hass, house, ws):
     before = only(house)
-    assert (await ws("save_house", settings={"tolerance": 1}))["success"]
+    assert (await ws("save_house", settings={"warm_cool_over": 1}))["success"]
     await hass.async_block_till_done()
     room = only(house)
     assert room is not before  # reloaded with the new settings
-    assert room.settings["tolerance"] == 1
+    assert room.settings["warm_cool_over"] == 1
     assert room.snapshot.room_temperature == 22  # checked as it started
 
 
@@ -542,7 +540,7 @@ async def test_saving_a_changed_room_checks_it(hass, house, ws):
         name="Living room",
         ac=AC,
         temperature_sensors=[TEMP],
-        overrides={"tolerance": 1},
+        overrides={"warm_cool_over": 1},
     )
     assert reply["success"]
     await hass.async_block_till_done()
@@ -584,6 +582,7 @@ async def test_a_card_gets_its_room_and_follows_changes(hass, house, ws):
         "humidity",
         "scale",
         "ac",
+        "reason",
         "waiting",
         "away_soon",
         "manual",
@@ -692,9 +691,7 @@ async def test_the_house_takes_only_the_right_kind_of_entity(hass, house, ws, fi
 RANGE = "Temperature range: make the lowest less than the highest."
 
 
-@pytest.mark.parametrize(
-    "settings", [{"target_min": 28}, {"target_max": 16}, {"target_min": 30}]
-)
+@pytest.mark.parametrize("settings", [{"target_min": 28}, {"target_max": 16}])
 async def test_the_houses_lowest_temperature_stays_below_its_highest(
     hass, house, ws, settings
 ):

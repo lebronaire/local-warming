@@ -129,6 +129,7 @@ const STYLE = `
     position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
     background: var(--lw-room-accent); border: 3px solid var(--_surface);
   }
+  .lw-room__reason { font-size: var(--lw-room-reason-size, 13px); line-height: 1.35; color: var(--_muted); }
   /* A changed target slides the bar along rather than jumping. */
   .lw-room__range-band, .lw-room__range-dot { transition: left .3s ease-out, width .3s ease-out; }
   @media (prefers-reduced-motion: reduce) {
@@ -467,7 +468,8 @@ class LocalWarmingRoomCard extends HTMLElement {
         ${room.humidity ? `<span class="lw-room__detail lw-room__detail--humidity" part="detail detail-humidity">${icon("water-percent", "detail-icon")}${esc(room.humidity)}</span>` : ""}
         ${this._target(room)}
       </div>
-      ${this._range(room)}`;
+      ${this._range(room)}
+      ${this._reason(room)}`;
   }
 
   // What the room's thermostat can be set to, for "mode" or "fan", and what it is set to now.
@@ -522,6 +524,11 @@ class LocalWarmingRoomCard extends HTMLElement {
         <div class="lw-room__range-band" part="range-band" style="left:${scale.from}%;width:${scale.to - scale.from}%"></div>
         <div class="lw-room__range-dot" part="range-dot" style="left:${scale.feels_like}%"></div>
       </div>`;
+  }
+
+  // Why the AC is doing what it is, for a room running in Auto.
+  _reason(room) {
+    return room.reason ? `<div class="lw-room__reason" part="reason">${esc(room.reason)}</div>` : "";
   }
 
   _action(kind, glyph, label) {

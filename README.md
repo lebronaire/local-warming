@@ -120,7 +120,7 @@ Each room gets a thermostat with a fire icon. That is what the family uses, on a
 
 | Mode | What happens |
 |---|---|
-| Auto | Local Warming chooses heating, cooling or fan only, and rests the AC while the room is comfortable. |
+| Auto | Local Warming chooses heating, cooling or fan only, and rests the AC while the room is comfortable. It works with the weather (below). |
 | Heat, Cool, Fan only | The AC stays in that mode. Local Warming still sets the AC's temperature and fan speed to reach the target. |
 | Off | The AC is off and stays off. |
 
@@ -128,6 +128,8 @@ Each room gets a thermostat with a fire icon. That is what the family uses, on a
 - **The remote still works.** A number set on the AC becomes the room's target. A mode or fan speed picked there is kept too.
 - **Manual.** When someone picks a mode or a fan speed, the room shows Manual and Local Warming keeps their choice. Picking Auto gives the room back to Local Warming, with the target where they left it.
 - **Away.** Once everyone a room follows has been out for 5 minutes, its AC goes off. Until then the room card counts down ("Away in 4:32"), so the wait is plain to see. It comes back in Auto when one of them gets home. Turn a room on from your phone while everyone is out and it stays on. With nobody home to press the remote, a change on the AC itself doesn't count, and the AC goes off again.
+- **Auto works with the weather.** An AC's own Auto holds one temperature from both sides, so a room just cooled on a hot day can end up being heated. Local Warming looks at the weather first. In warm weather it cools as soon as a room is 0.5 °C over its target, and heats only once it is 2 °C under: a room a little cool warms up by itself. In cold weather it is the other way round. Warm weather means it is hotter outside right now than the room feels, or the recent outdoor average is 20 °C or more. All four distances are settings. A house with no weather forecast or outdoor sensor starts either way at 0.5 °C, and so does any house while its outdoor source isn't giving a reading.
+- **It says why.** In Auto the room card has a line under the bar: "Cooling until it feels like 22°.", or for a resting AC, "Warm weather. Cooling starts at 22.5°, heating at 20°." The Status sensor has the same line as its `reason` attribute.
 - **Heating soon, Cooling soon.** Going straight from heating to cooling can damage an AC, so Auto waits 5 minutes first. The room card counts down and says why. **Switch now** skips the wait once.
 - **Fan on hot days.** When it is at least 2 °C hotter outside than the room feels, a comfortable room keeps the AC's fan on its lowest speed. It needs an AC with a fan only mode and a weather forecast or outdoor sensor.
 - **Normal AC.** Each room has a Local Warming switch. Turn it off and the thermostat sets the AC directly, like any other. Turn it on again and the room goes back to Auto with its earlier target.
@@ -176,7 +178,7 @@ Each room also has sensors and buttons, so your own cards can show everything th
 
 ## The room card
 
-Local Warming's own card shows one room at a glance: what the AC is doing, what the room feels like, the target with − and +, and the comfortable range as a green band. Tap the mode or the fan speed to change it. The card takes its colour from what the AC is doing, so a dashboard of rooms reads from across the kitchen.
+Local Warming's own card shows one room at a glance: what the AC is doing, what the room feels like, the target with − and +, the comfortable range as a green band, and a line saying why the AC is doing what it is. Tap the mode or the fan speed to change it. The card takes its colour from what the AC is doing, so a dashboard of rooms reads from across the kitchen.
 
 <p align="center">
   <img alt="The Local Warming room card for a room that is cooling: it feels like 21.7 at 70% humidity, the target is 21, and a green band shows the comfortable range." width="420" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-card.png">
@@ -233,20 +235,25 @@ All settings are in the panel. The defaults suit most houses, so start with them
 
 | Setting | Default | What it does |
 |---|---|---|
-| Comfortable range | 0.5 °C | How far from the target it can feel before the AC starts |
+| In warm weather, cool when over by | 0.5 °C | How far over the target it can feel before cooling starts |
+| In warm weather, heat when under by | 2 °C | How far under the target it can feel before heating starts |
+| In cold weather, heat when under by | 0.5 °C | How far under the target it can feel before heating starts |
+| In cold weather, cool when over by | 2 °C | How far over the target it can feel before cooling starts |
 | What people do here | Sitting | Sleeping, Sitting or Moving about. Changes how much humidity and air movement count |
 | Temperature range | 16 to 28 °C | The lowest and highest anyone can pick, and the limits of what the AC is sent |
 | Wait after everyone leaves | 5 minutes | How long everyone is out before the AC goes off |
 | Adjust for the weather | On | After hot days rooms are kept a bit warmer; after cold days, a bit cooler |
 | Strength | 0.15 | Change inside for each 1° change outside |
-| No adjustment at | 20 °C | The recent outdoor average that changes nothing |
+| No adjustment at | 20 °C | The recent outdoor average that changes nothing. At or above it, the weather counts as warm |
 | Largest adjustment | 2 °C | The most the weather can move a room, warmer or cooler |
 | Fan on hot days | On | Runs the fan in a comfortable room when it's hotter outside |
 | Hotter outside by | 2 °C | How much hotter outside before that fan starts |
 | The AC blows on where people sit | Off | For a room where it does. Air movement then counts for more |
 | Wait between heating and cooling | 5 minutes | Protects the AC's compressor |
 
-A house that uses °F gets its own round defaults, such as targets from 60 to 82 °F and a comfortable range of 1 °F.
+A house that uses °F gets its own round defaults, such as targets from 60 to 82 °F, and cooling in warm weather from 1 °F over the target.
+
+Updating from a version with one Comfortable range setting keeps your value: it becomes the two near distances (cooling in warm weather, heating in cold weather). Set all four to the same number to start the AC either way at that distance, whatever the weather.
 
 ## When something needs a look
 

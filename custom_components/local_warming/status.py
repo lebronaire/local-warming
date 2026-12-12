@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from homeassistant.components.climate import ATTR_FAN_MODE
+from homeassistant.components.climate import ATTR_FAN_MODE, ATTR_HVAC_MODES
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -54,6 +54,7 @@ def room_status(hass: HomeAssistant, room: RoomRunner) -> dict:
             "setpoint": temperature(hass, attributes.get(ATTR_TEMPERATURE)),
             "fan": None if ac_fan is None else fan_name(room, ac_fan),
         },
+        "reason": reason(hass, room),
         "waiting": _waiting(room),
         "away_soon": _away_soon(room),
         "manual": manual_changes(room),
@@ -76,6 +77,7 @@ CARD_KEYS = (
     "humidity",
     "scale",
     "ac",
+    "reason",
     "waiting",
     "away_soon",
     "manual",
@@ -132,6 +134,36 @@ def _entity(hass: HomeAssistant, room: RoomRunner, domain: str, key: str) -> str
     """One of the room's own entities, by the name Home Assistant knows it by."""
     return er.async_get(hass).async_get_entity_id(
         domain, DOMAIN, f"{room.room_id}_{key}"
+    )
+
+
+def reason(hass: HomeAssistant, room: RoomRunner) -> str | None:
+    """Why the AC is doing what it is, for a room running in Auto.
+
+    Worked out by the check that decided what the AC should do. Only under the
+    status it explains: every other status says why by itself.
+    """
+    decision = room.decision
+    if (
+        decision is None
+        or decision.reason is None
+        or words.REASON_STATES[decision.reason] != room_state(room)
+    ):
+        return None
+    comfortable = room.comfortable
+    modes = room.ac_state.attributes.get(ATTR_HVAC_MODES, [])
+    starts = {
+        "cool": room.target + comfortable.cool_over,
+        "heat": room.target - comfortable.heat_under,
+    }
+    return words.reason(
+        decision.reason,
+        temperature(hass, room.target),
+        {
+            mode: temperature(hass, start)
+            for mode, start in starts.items()
+            if mode in modes
+        },
     )
 
 
@@ -257,18 +289,18 @@ def room_state(room: RoomRunner) -> str:
 
 def _scale(room: RoomRunner) -> dict[str, float] | None:
     """Where feels-like and the comfortable range sit on the bar, in percent."""
-    if room.feels_like is None or room.target is None:
+    comfortable = room.comfortable
+    if comfortable is None or room.target is None:
         return None
 
     def place(value: float) -> float:
         offset = (value - room.target) / SCALE_SPAN * 100
         return round(min(100.0, max(0.0, 50 + offset)), 1)
 
-    tolerance = room.settings["tolerance"]
     return {
         "feels_like": place(room.feels_like),
-        "from": place(room.target - tolerance),
-        "to": place(room.target + tolerance),
+        "from": place(room.target - comfortable.heat_under),
+        "to": place(room.target + comfortable.cool_over),
     }
 
 

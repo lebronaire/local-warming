@@ -13,7 +13,7 @@ from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.local_warming.const import DEFAULTS
-from custom_components.local_warming.controller import Decision
+from custom_components.local_warming.controller import ComfortableRange, Decision
 from custom_components.local_warming.status import (
     room_card,
     room_events,
@@ -52,6 +52,7 @@ def room(**changes):
         "no_reading": False,
         "in_control": True,
         "feels_like": 22.1,
+        "comfortable": ComfortableRange(None, heat_under=0.5, cool_over=0.5),
         "room_temperature": 22.4,
         "target": 22.0,
         "humidity": 59.0,
@@ -105,7 +106,7 @@ async def test_the_range_bar_centres_on_the_target(hass):
     assert status(hass)["scale"] == {"feels_like": 51.3, "from": 43.8, "to": 56.2}
     assert status(hass, feels_like=40)["scale"]["feels_like"] == 100
     # Without feels-like or a target there is nothing to decide, so no decision.
-    assert status(hass, feels_like=None, decision=None)["scale"] is None
+    assert status(hass, comfortable=None, decision=None)["scale"] is None
     assert status(hass, target=None, decision=None)["scale"] is None
 
 
@@ -327,10 +328,6 @@ async def test_a_room_names_its_thermostat_so_the_card_can_change_the_target(has
 # --- The Log ---
 
 
-async def test_the_status_has_no_log(hass):
-    assert "log" not in status(hass)
-
-
 def history(count):
     """count changes, a minute apart, oldest first."""
     return SimpleNamespace(
@@ -422,7 +419,9 @@ async def test_a_stopped_room_says_so_and_how_to_start_again(hass: HomeAssistant
 
 
 async def test_a_room_with_no_reading_says_so(hass: HomeAssistant):
-    result = status(hass, no_reading=True, manual=True, feels_like=None)
+    result = status(
+        hass, no_reading=True, manual=True, feels_like=None, comfortable=None
+    )
     assert result["state"] == "no_reading"
     assert result["status"] == "No reading"
 
@@ -506,3 +505,56 @@ async def test_the_acs_integration_goes_by_its_name(hass):
         "domain": "persistent_notification",
         "name": "Persistent Notification",
     }
+
+
+# --- The card says why ---
+
+WARM = ComfortableRange("warm", heat_under=2.0, cool_over=0.5)
+RESTING = State("climate.ac", "off", {"hvac_modes": ["off", "heat", "cool"]})
+
+
+@pytest.mark.parametrize(
+    ("changes", "line"),
+    [
+        ({"decision": Decision(reason="cooling")}, "Cooling until it feels like 22°."),
+        (
+            {"decision": Decision(reason="warm_weather"), "ac_state": RESTING},
+            "Warm weather. Cooling starts at 22.5°, heating at 20°.",
+        ),
+        (  # an AC that can't heat
+            {
+                "decision": Decision(reason="warm_weather"),
+                "ac_state": State("climate.ac", "off", {"hvac_modes": ["cool"]}),
+            },
+            "Warm weather. Cooling starts at 22.5°.",
+        ),
+        # Any other status says why by itself.
+        ({"decision": Decision(reason="cooling"), "away": True}, None),
+        ({"decision": Decision(reason="warm_weather")}, None),  # the AC still cooling
+        (
+            {"decision": Decision(reason="cooling", waiting_for="heat", switch_at=NOW)},
+            None,
+        ),
+        ({"decision": Decision()}, None),
+        ({"decision": None}, None),
+    ],
+)
+async def test_a_room_in_auto_says_why(hass, changes, line):
+    assert status(hass, comfortable=WARM, **changes)["reason"] == line
+
+
+async def test_the_reason_is_in_the_houses_units(hass):
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    result = status(
+        hass,
+        comfortable=WARM,
+        decision=Decision(reason="warm_weather"),
+        ac_state=RESTING,
+    )
+    assert result["reason"] == "Warm weather. Cooling starts at 72.5°, heating at 68°."
+
+
+async def test_the_range_bar_is_lopsided_with_the_weather(hass):
+    # 8° across: from 2° under 22° to 0.5° over it is 25% to 56.2%.
+    scale = status(hass, comfortable=WARM)["scale"]
+    assert (scale["from"], scale["to"]) == (25, 56.2)

@@ -122,6 +122,18 @@ async def test_switch_now_skips_the_wait(hass, waiting, fake_ac):
     assert hass.states.get(STATUS).attributes["waiting_until"] is None
 
 
+async def test_switch_now_is_kept_through_a_restart(hass, waiting, fake_ac):
+    """Asked for while the AC wasn't answering: after a restart the wait stays skipped."""
+    fake_ac.fail = True
+    await press(hass, SWITCH_NOW)
+    assert fake_ac.hvac_mode == "off"
+    fake_ac.fail = False
+    await hass.config_entries.async_reload(waiting.entry_id)
+    await hass.async_block_till_done()
+    assert fake_ac.hvac_mode == "heat"
+    assert only(waiting).decision.waiting_for is None
+
+
 async def test_switch_now_with_no_wait_does_nothing(hass, room):
     before = len(only(room).history.records)
     await press(hass, SWITCH_NOW)

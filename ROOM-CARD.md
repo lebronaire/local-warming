@@ -44,6 +44,7 @@ Sizes and the rest:
 | `--lw-room-feels-like-size` | The feels-like number | `40px` |
 | `--lw-room-status-size` | The status, the card's heading | `17px` |
 | `--lw-room-target-size` | The target number | `20px` |
+| `--lw-room-reason-size` | The line saying why the AC is doing what it is | `13px` |
 | `--lw-room-tint` | How much of the status colour washes the card's background | `20%` |
 | `--lw-room-background` | The card's background, before the colour washes over it | the theme's card background |
 | `--lw-room-text-color` | The card's text | the theme's main text colour |
@@ -107,6 +108,7 @@ The pieces, top to bottom:
 | `lw-room__range` | The comfortable-range bar |
 | `lw-room__range-band` | The comfortable range on the bar |
 | `lw-room__range-dot` | Where it feels like now |
+| `lw-room__reason` | One line under the bar saying why the AC is doing what it is, for a room in Auto |
 | `lw-room__offline` | The message while the AC isn't responding, or while the room has no temperature reading |
 | `lw-room__stopped` | The message after a safety stop, with Start again beside it |
 | `lw-room__message` | "Loading…", or a note when the card can't find its room |
