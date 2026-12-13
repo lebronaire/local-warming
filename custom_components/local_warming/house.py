@@ -32,7 +32,8 @@ SEED_DAYS = 30
 
 def celsius(hass: HomeAssistant, state: State | None) -> float | None:
     """A temperature sensor's or weather forecast's reading in °C, or None without one."""
-    if state is not None and state.domain == WEATHER_DOMAIN:
+    # By its id: a state from Home Assistant's history has no domain of its own.
+    if state is not None and state.entity_id.startswith(f"{WEATHER_DOMAIN}."):
         number = _weather_value(state, ATTR_WEATHER_TEMPERATURE)
         unit = state.attributes.get(ATTR_WEATHER_TEMPERATURE_UNIT)
     else:

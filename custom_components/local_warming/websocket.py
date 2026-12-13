@@ -15,6 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import words
+from .chart import SPANS, room_chart
 from .comfort import FAN_SPEEDS
 from .const import (
     AIR_SPEED_BLOWING_ON_PEOPLE,
@@ -95,6 +96,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_save_room,
         ws_remove_room,
         ws_room_events,
+        ws_room_chart,
         ws_ac_fan_speeds,
     ):
         websocket_api.async_register_command(hass, command)
@@ -540,6 +542,29 @@ def ws_room_events(
         )
         return
     connection.send_result(msg["id"], room_events(hass, room, msg.get("before")))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/room_chart",
+        vol.Required("room_id"): str,
+        vol.Required("hours"): vol.In(SPANS),
+    }
+)
+@websocket_api.async_response
+async def ws_room_chart(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """A room's history chart, for its Overview tab."""
+    entry = _entry(hass)
+    room = entry.runtime_data.rooms.get(msg["room_id"]) if entry else None
+    if room is None:
+        connection.send_error(
+            msg["id"], "not_found", "That room isn't running. Try again in a moment."
+        )
+        return
+    connection.send_result(msg["id"], await room_chart(hass, room, msg["hours"]))
 
 
 @websocket_api.require_admin

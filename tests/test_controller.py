@@ -811,6 +811,62 @@ def test_readings_are_kept_for_the_look_back_and_start_again_when_the_ac_runs():
     assert note(kept, T0, 23.0, False) == ()
 
 
+def forecast_of(room: controller.Room) -> controller.Forecast | None:
+    return controller.forecast(
+        room.settings,
+        room.target,
+        room.feels_like,
+        room.readings,
+        room.last_heating,
+        room.last_cooling,
+        T0,
+    )
+
+
+def test_the_forecast_carries_the_rooms_trend_an_hour_ahead():
+    """Fell 0.2 in 20 minutes: 0.6 an hour."""
+    room = resting(feels_like=23.0, readings=((minutes_ago(20), 23.2),))
+    heading = forecast_of(room)
+    assert heading.feels_like == pytest.approx(22.4)
+    assert heading.until == T0 + timedelta(hours=1)
+    assert (heading.starts, heading.starts_at) == (None, None)
+    # A room going nowhere stays where it is.
+    still = forecast_of(resting(feels_like=22.2, readings=((minutes_ago(20), 22.2),)))
+    assert (still.feels_like, still.starts) == (22.2, None)
+
+
+@pytest.mark.parametrize(
+    ("was", "feels_like", "facts", "starts", "minutes"),
+    [
+        # Rising 0.6 an hour from 22.2: 0.5 over in 30 minutes.
+        (22.0, 22.2, {}, "cool", 30),
+        (22.0, 21.8, {}, "heat", 30),
+        # In the hour after the AC ran the other way, the far side: not reached.
+        (22.0, 22.2, {"last_heating": minutes_ago(30)}, None, None),
+        (22.0, 21.8, {"last_cooling": minutes_ago(30)}, None, None),
+        # Already past where the AC starts: nothing left to mark.
+        (22.6, 22.8, {}, None, None),
+        # Too slow to get there within the hour.
+        (22.0, 22.1, {}, None, None),
+    ],
+)
+def test_the_forecast_marks_where_auto_would_start(
+    was, feels_like, facts, starts, minutes
+):
+    room = resting(feels_like=feels_like, readings=((minutes_ago(20), was),), **facts)
+    heading = forecast_of(room)
+    assert heading.starts == starts
+    if minutes is not None:
+        wanted = (T0 + timedelta(minutes=minutes)).timestamp()
+        assert heading.starts_at.timestamp() == pytest.approx(wanted)
+
+
+@pytest.mark.parametrize("readings", [(), ((minutes_ago(9), 23.0),)])
+def test_there_is_no_forecast_without_ten_minutes_of_readings(readings):
+    """After a restart, while the AC heats or cools, and just after it stops."""
+    assert forecast_of(resting(feels_like=23.4, readings=readings)) is None
+
+
 @pytest.mark.parametrize(
     ("ran", "minutes", "feels_like", "mode"),
     [

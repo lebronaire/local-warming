@@ -120,6 +120,14 @@ _Avoid_: weather station (that's a sensor)
 Any change to a room's target, mode or fan speed that Local Warming didn't make itself, by a person or an automation.
 _Avoid_: user change, override
 
+**History**:
+The chart at the top of a room's page in the panel: room temperature, feels-like, target and outdoor temperature over time, with a band wherever the AC was cooling, heating or on fan only. Read from Home Assistant's own history. Admins only.
+_Avoid_: graph, trend chart; not the same as Events
+
+**Where it's heading**:
+The dotted line on a room's History from now to an hour ahead: the room's recent feels-like trend carried on, with a mark where Auto would start the AC. Where the room goes left alone, not a promise. The code calls it the room's forecast.
+_Avoid_: prediction
+
 **Events**:
 A room's history as the panel shows it: every target change and Local Warming's own (Away, a safety stop), with who made it. Admins only.
 _Avoid_: log, changes
@@ -155,7 +163,7 @@ A setting's value for one room, replacing the house default. Used only for setti
 A room's Local Warming `climate` entity, the one with the fire icon. Its target is the room's target and its current temperature is feels-like. Not the AC's own entity.
 
 **Panel**:
-The admin-only Local Warming page in Home Assistant's sidebar: every room's card, Events and all settings.
+The admin-only Local Warming page in Home Assistant's sidebar: every room's card, History, Events and all settings.
 _Avoid_: dashboard, config flow, options
 
 **Room card**:

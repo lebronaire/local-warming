@@ -348,6 +348,23 @@ class RoomRunner:
         """The comfortable range right now; None with no reading or no target."""
         return self.snapshot.comfortable
 
+    def forecast(self, now: datetime) -> controller.Forecast | None:
+        """Where the room is heading, while Auto is running it; None otherwise.
+
+        As of now, not the last check: a room that has stopped moving sends no
+        readings, so no check comes to say its trend is over.
+        """
+        if self.decision is None or self.decision.reason is None:
+            return None
+        return controller.forecast(
+            self._controller_settings(),
+            self.target,
+            self.snapshot.feels_like,
+            self.readings,
+            now=now,
+            **self.last_seen,
+        )
+
     @property
     def no_reading(self) -> bool:
         """No temperature reading for long enough that the AC is turned off."""

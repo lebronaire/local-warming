@@ -135,10 +135,14 @@ Each room gets a thermostat with a fire icon. Its temperature is what the room f
 
 </details>
 
-Each room's page in the panel breaks the number down: air, humidity, fan and the weather lately. It also lists every change and who made it, which settles a surprising number of arguments.
+A remote can't tell you what happened while you were out. Each room's page in the panel opens with a chart of what the room felt like, what it was set to, the weather outside and when the AC ran; while the AC rests, a dotted line shows where the room is heading and when the AC would start. Under the chart the page breaks the number down into air, humidity, fan and the weather lately, and lists every change and who made it, which settles a surprising number of arguments.
 
 <p align="center">
-  <img alt="A room's page in the Local Warming panel. The room is idle and feels like 20.4. Four tiles show why: air 20.5, humidity 45%, fan Low, and outside lately 20.5, which makes it feel 0.1 cooler." width="440" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-page.png">
+  <img alt="The History chart on a room's page over 24 hours: what the room felt like, its temperature, its target and the weather outside, with shaded bands where the AC cooled or ran its fan. A dotted line carries on from now and is marked with the time cooling would start." width="720" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-history.png">
+</p>
+
+<p align="center">
+  <img alt="Part of a room's page in the Local Warming panel. The room is idle and feels like 22.3, and a line says cooling starts at 22.5 and heating at 21.5. Four tiles show why it feels that way: air 22, humidity 58%, fan Low, and outside lately 24.1, which makes it feel 0.4 cooler." width="440" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-page.png">
 </p>
 
 ## Use your own cards
@@ -281,6 +285,7 @@ Restarts are safe. Local Warming saves each room's target and choices and works 
 - This is a beta. The comfort defaults come from published research and are still being tuned in a real house.
 - One AC per room. Rooms with two units, and ducted systems where one AC serves several rooms, aren't supported yet.
 - The panel is in English for now.
+- The chart on a room's page reads Home Assistant's own history, so it goes back as far as that is kept and starts empty on a new room.
 - Each room keeps a history of its changes so a later version can learn from it. It's stored in Home Assistant's own storage, included in your backups, and deleted when you remove the room. Admins can read it under **Events** in the panel.
 - Planned for after version 1, with no dates: presence sensors, to know whether someone is actually in a room, and electricity use and cost.
 

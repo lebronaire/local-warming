@@ -39,6 +39,25 @@ const events = ({ before }) => {
   const older = history.filter((event) => !before || event.time < before);
   return { events: older.slice(0, 50), more: older.length > 50 };
 };
+// As local_warming/room_chart answers: a warm afternoon, cooled twice, the fan once, and now
+// rising towards where cooling starts. Readings every 10 minutes over the hours asked for.
+const charted = [];
+const chart = (hours) => {
+  const end = Date.now(), start = end - hours * 3600e3, ten = 600e3, part = (hours / 24) * 3600e3; // runs and target changes keep their place in any span
+  const wave = (base, swing, shift) => Array.from({ length: hours * 6 + 1 }, (_, n) =>
+    [start + n * ten, Math.round((base + swing * Math.sin((n / 144) * 2 * Math.PI + shift) + 0.3 * Math.sin(n / 5)) * 10) / 10]);
+  const line = (key, name, points, step = false) => ({ key, name, step, points });
+  return { start, end, unit: "°C",
+    lines: [line("room_temperature", "Room temperature", wave(24.2, 1.2, 0)), line("feels_like", "Feels like", wave(23.4, 1.4, 0.2)),
+      line("target", "Target", [[start, 23], [end - 9 * part, 22], [end - 3 * part, 23]], true), line("outdoor", "Outside", wave(27, 5, -0.6))],
+    running: [{ mode: "cool", name: "Cooling", from: end - 20 * part, to: end - 18.5 * part },
+      { mode: "fan_only", name: "Fan only", from: end - 8 * part, to: end - 7.6 * part },
+      { mode: "cool", name: "Cooling", from: end - 7.6 * part, to: end - 6 * part },
+      { mode: "heat", name: "Heating", from: end - 14 * part, to: end - 13.5 * part }],
+    forecast: { name: "Where it's heading", from: [end, 23.2], to: [end + 3600e3, 23.9],
+      starts: { mode: "cool", text: "Cooling starts about {time}", at: end + 1500e3 } },
+    empty: null };
+};
 let push, asked = 0;
 const called = [];
 const hass = {
@@ -48,6 +67,7 @@ const hass = {
   callWS: async (msg) => {
     if (msg.type.endsWith("get_config")) return structuredClone(config);
     if (msg.type.endsWith("room_events")) { asked += 1; return structuredClone(events(msg)); }
+    if (msg.type.endsWith("room_chart")) { charted.push(msg.hours); return chart(msg.hours); }
     return {};
   },
   connection: { subscribeMessage: (cb) => { push = () => cb({ running: true, rooms: [room()] }); setTimeout(push); return Promise.resolve(() => {}); } },
@@ -108,6 +128,41 @@ script.onload = async () => {
   if (heads2 !== "Events|Device") fail(`the right column is ${heads2}`);
   if (innerWidth >= 760 && right.getBoundingClientRect().left <= leftCol.getBoundingClientRect().left) fail("the columns aren't side by side");
   if (root.querySelector(".sentence, .note")) fail("The AC's card is still there");
+  // History, at the top across both columns: the room's lines, when the AC ran and where it's heading.
+  const history_ = () => root.querySelector(".page .chart-slot");
+  if (history_()?.querySelector("h2")?.textContent !== "History") fail("no History card");
+  if (history_().getBoundingClientRect().bottom > leftCol.getBoundingClientRect().top) fail("History isn't above the columns");
+  if (Math.round(history_().getBoundingClientRect().right) < Math.round(right.getBoundingClientRect().right)) fail("History isn't the full width");
+  // The drawing fills its card: drawn for the width it has, not a narrower one shown in the middle.
+  // (Up to a scrollbar wider until the next frame, when it is drawn again to fit.)
+  const drawnFor = Number(history_().querySelector("svg").getAttribute("viewBox").split(" ")[2]), bodyWide = history_().querySelector(".chart-body").clientWidth;
+  if (drawnFor < bodyWide || drawnFor > bodyWide + 20) fail(`the chart is drawn ${drawnFor} wide in a ${bodyWide} wide card`);
+  const chartLegend = () => [...history_().querySelectorAll(".legend > *")].map((item) => item.textContent.trim()).join("|");
+  if (chartLegend() !== "Room temperature|Feels like|Target|Outside|Where it's heading|Cooling|Fan only|Heating") fail(`chart legend ${chartLegend()}`);
+  if (history_().querySelectorAll("path.line").length !== 5) fail("the chart isn't four lines and where it's heading");
+  if (history_().querySelectorAll("rect.band").length !== 4) fail("the chart doesn't show when the AC ran");
+  if (!/^Cooling starts about \d/.test(history_().querySelector(".starts text")?.textContent ?? "")) fail("no mark where cooling starts");
+  if (charted.join() !== "6") fail(`chart asked for ${charted.join()}`);
+  // A line is switched off from the legend, and stays off; the others keep their colours.
+  history_().querySelector('[data-key="outdoor"]').click();
+  if (history_().querySelector("path.line.outdoor") || history_().querySelectorAll("path.line").length !== 4) fail("Outside didn't switch off");
+  if (history_().querySelector('[data-key="outdoor"]').getAttribute("aria-pressed") !== "false") fail("the legend doesn't say Outside is off");
+  // Pointing at the chart says every line's value at that time.
+  const chartPlot = history_().querySelector("svg"), plotBox = chartPlot.getBoundingClientRect();
+  chartPlot.dispatchEvent(new PointerEvent("pointermove", { clientX: plotBox.left + plotBox.width / 2, clientY: plotBox.top + 50, bubbles: true }));
+  const chartTold = [...history_().querySelectorAll(".tip > span")].map((row) => row.textContent.replace(/[\d.]+°/, "").trim()).join("|");
+  if (chartTold !== "Room temperature|Feels like|Target") fail(`the chart's readout is ${chartTold}`);
+  // Further back: asked for again, and the choice shows.
+  history_().querySelector('[data-act="chart-span"][data-value="168"]').click();
+  await wait(100);
+  if (charted.join() !== "6,168") fail(`after 7 days the chart asked for ${charted.join()}`);
+  if (history_().querySelector('[aria-checked="true"]')?.textContent !== "7 days") fail("7 days isn't shown as chosen");
+  if (history_().querySelector("path.line.outdoor")) fail("Outside came back on");
+  // A status update leaves the chart alone: nothing asked for, the drawing kept.
+  const chartDrawn = history_().querySelector("svg");
+  push();
+  await wait(100);
+  if (charted.length !== 2 || history_().querySelector("svg") !== chartDrawn) fail("a status update redrew the chart");
   const keys = [...leftCol.querySelectorAll(".tile .k")].map((k) => k.textContent.trim()).join("|");
   if (keys !== "Air|Humidity|Fan|Outside lately") fail(`why tiles ${keys}`);
   const weather = [...leftCol.querySelectorAll(".tile")].at(-1).innerText.replace(/\s+/g, " ").trim();

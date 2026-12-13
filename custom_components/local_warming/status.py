@@ -36,10 +36,10 @@ def room_status(hass: HomeAssistant, room: RoomRunner) -> dict:
         "state": (state := room_state(room)),
         "status": words.STATUS[state],
         "in_control": room.in_control,
-        "control_entity": _entity(hass, room, "switch", "control"),
-        "thermostat_entity": _entity(hass, room, "climate", "thermostat"),
-        "resume_entity": _entity(hass, room, "button", "resume"),
-        "switch_now_entity": _entity(hass, room, "button", "switch_now"),
+        "control_entity": room_entity(hass, room, "switch", "control"),
+        "thermostat_entity": room_entity(hass, room, "climate", "thermostat"),
+        "resume_entity": room_entity(hass, room, "button", "resume"),
+        "switch_now_entity": room_entity(hass, room, "button", "switch_now"),
         "feels_like": temperature(hass, room.feels_like),
         "room_temperature": temperature(hass, room.room_temperature),
         "target": temperature(hass, room.target),
@@ -130,7 +130,9 @@ def _ac_device(hass: HomeAssistant, room: RoomRunner) -> dict[str, Any] | None:
     }
 
 
-def _entity(hass: HomeAssistant, room: RoomRunner, domain: str, key: str) -> str | None:
+def room_entity(
+    hass: HomeAssistant, room: RoomRunner, domain: str, key: str
+) -> str | None:
     """One of the room's own entities, by the name Home Assistant knows it by."""
     return er.async_get(hass).async_get_entity_id(
         domain, DOMAIN, f"{room.room_id}_{key}"

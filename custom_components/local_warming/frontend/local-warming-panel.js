@@ -9,6 +9,9 @@ const VERSION = new URL(import.meta.url).search; // ?v=…, so a new logo loads 
 
 // Each room on the main page is the same card people add to their dashboards.
 const { DOMAIN, esc } = await import(`./local-warming-room-card.js${VERSION}`);
+const { CHART_STYLE, SPANS, drawChart } = await import(`./local-warming-chart.js${VERSION}`);
+// A chart on screen is read again once it is this old, when the room next says something.
+const CHART_FRESH = 5 * 60 * 1000;
 
 const ago = (iso) => {
   if (!iso) return "";
@@ -116,6 +119,7 @@ const STYLE = `
   .page.overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
   .overview > .banner-slot { grid-column: 1 / -1; }
   .overview > .banner-slot:empty { display: none; }
+  .overview > .chart-slot { grid-column: 1 / -1; min-width: 0; }
   .overview .left, .overview .right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
   .banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-radius: 12px; padding: 12px 16px; font-size: 14px;
     background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent); }
@@ -404,7 +408,7 @@ class LocalWarmingPanel extends HTMLElement {
     const close = main
       ? ""
       : `<button class="iconbtn" data-act="home" aria-label="${nav === "room" ? "Back to all rooms" : "Close without saving"}">${icon("close")}</button>`;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${CHART_STYLE}</style>
       <div class="toolbar ${main && this._narrow ? "with-menu" : ""}">
         ${main ? `<div class="start"><ha-menu-button></ha-menu-button></div>` : ""}
         <div class="column"><h1><img src="${this._logo()}" alt="${LOGO}"></h1></div>
@@ -478,6 +482,10 @@ class LocalWarmingPanel extends HTMLElement {
         return this._loadEvents(id, true);
       case "control_on":
         return this._turnControl(true);
+      case "chart-span":
+        return this._loadChart(this._view().roomId, Number(value));
+      case "chart-line":
+        return this._toggleChartLine(key);
       case "device":
         return this._open(target.getAttribute("href"));
       case "house":
@@ -558,6 +566,7 @@ class LocalWarmingPanel extends HTMLElement {
         "room",
         `<div class="page overview">
           <div class="banner-slot">${sections.banner}</div>
+          <div class="chart-slot"></div>
           <div class="left">
             <local-warming-room-card data-id="${esc(room.room_id)}" data-name="${esc(room.name)}"></local-warming-room-card>
             <div class="why-slot">${sections.why}</div>
@@ -566,8 +575,73 @@ class LocalWarmingPanel extends HTMLElement {
           ${HELP}
         </div>`,
       );
+      this._drawChart();
     }
     this._fillRoomCards();
+    this._freshenChart(room.room_id);
+  }
+
+  // --- A room's history chart, under its Overview ---
+
+  // Read the chart when there is none for this room, or the one shown has gone stale.
+  _freshenChart(roomId) {
+    const chart = this._chart;
+    if (chart?.roomId === roomId && (chart.asking || Date.now() - chart.at < CHART_FRESH)) return;
+    this._loadChart(roomId, chart?.roomId === roomId ? chart.hours : SPANS[0][0]);
+  }
+
+  async _loadChart(roomId, hours) {
+    const shown = this._chart?.roomId === roomId ? this._chart : null;
+    const asking = { roomId, hours, data: shown?.data, at: Date.now(), asking: true };
+    this._chart = asking;
+    this._drawChart();
+    try {
+      const data = await this._send("room_chart", { room_id: roomId, hours });
+      if (this._chart !== asking) return; // a newer request took its place
+      this._chart = { roomId, hours, data, at: Date.now() };
+    } catch (err) {
+      if (this._chart !== asking) return;
+      this._chart = { roomId, hours, error: err.message, at: Date.now() };
+    }
+    this._drawChart();
+  }
+
+  // The chart's card: how far back, then the chart, or what there is instead of one.
+  _drawChart(width) {
+    const slot = this.shadowRoot.querySelector(".chart-slot");
+    const chart = this._chart;
+    if (!slot || chart?.roomId !== this._view().roomId) return;
+    // The width of the chart already there, read before it is taken out: with it
+    // gone the page is shorter and, without its scrollbar, wider than it will be.
+    width ??= slot.querySelector(".chart-body")?.clientWidth || undefined;
+    const spans = SPANS.map(([hours, name]) =>
+      `<button role="radio" aria-checked="${hours === chart.hours}" data-act="chart-span" data-value="${hours}">${name}</button>`).join("");
+    const body = chart.error ? `<div class="error">${esc(chart.error)}</div>`
+      : !chart.data ? `<p class="caption">Loading…</p>`
+      : chart.data.empty ? `<p class="caption">${esc(chart.data.empty)}</p>`
+      : `<div class="chart-body"></div>`;
+    slot.innerHTML = `<ha-card><div class="card">
+        <div class="chart-head"><h2 class="label">History</h2>
+          <div class="segmented" role="radiogroup" aria-label="How far back">${spans}</div></div>
+        ${body}</div></ha-card>`;
+    const into = slot.querySelector(".chart-body");
+    if (!into) return;
+    this._chartHidden ??= new Set();
+    // Drawn to fit a width: drawn again, for the width the slot then has, whenever
+    // that is another one. It is when the window changes, and the moment after a
+    // first drawing made before the page had a size.
+    this._chartWidth = drawChart(into, chart.data, { hidden: this._chartHidden, dark: !!this._hass.themes?.darkMode, width });
+    this._chartResize ??= new ResizeObserver(() => {
+      const body = this.shadowRoot.querySelector(".chart-body");
+      if (body?.clientWidth >= 280 && body.clientWidth !== this._chartWidth) this._drawChart(body.clientWidth);
+    });
+    this._chartResize.disconnect();
+    this._chartResize.observe(into);
+  }
+
+  _toggleChartLine(key) {
+    if (!this._chartHidden.delete(key)) this._chartHidden.add(key);
+    this._drawChart();
   }
 
   // Everything on a room's Overview around its card, which already shows the status,

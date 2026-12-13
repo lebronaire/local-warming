@@ -11,7 +11,7 @@ is still too warm.
 """
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 
@@ -52,6 +52,10 @@ HEADING_BACK_BY = 0.1  # °C
 # The AC carries a room on past where it stops. For this long after it heats, cooling
 # starts only at the far side, and the same the other way.
 AFTER_A_RUN = timedelta(hours=1)
+# The forecast carries the room's trend this far ahead, and needs readings from at
+# least this long: a line drawn from a minute or two of readings points anywhere.
+FORECAST_AHEAD = timedelta(hours=1)
+FORECAST_NEEDS = timedelta(minutes=10)
 
 
 @dataclass(frozen=True)
@@ -191,10 +195,16 @@ def _moved(
     old as the look-back.
     """
     points = (*readings, (now, feels_like))
-    start = now - LOOK_BACK
-    index = max((i for i, (at, _) in enumerate(points) if at <= start), default=0)
+    index = _reference(points, now)
     following = points[min(index + 1, len(points) - 1)]
     return feels_like - points[index][1], following[0] + LOOK_BACK
+
+
+def _reference(points: tuple[tuple[datetime, float], ...], now: datetime) -> int:
+    """Which reading now is compared with: the one in force at the start of the
+    look-back, or the oldest there is."""
+    start = now - LOOK_BACK
+    return max((i for i, (at, _) in enumerate(points) if at <= start), default=0)
 
 
 def decide(room: Room, now: datetime) -> Decision:
@@ -266,6 +276,63 @@ def decide(room: Room, now: datetime) -> Decision:
         fan_only_until=fan_only_until,
         range_until=range_until,
         reason=reason,
+    )
+
+
+@dataclass(frozen=True)
+class Forecast:
+    """Where the room is heading if it keeps going as it has.
+
+    feels_like is what it would feel like at until. starts is the mode Auto would
+    start on the way there, at starts_at; None when the room stays inside its
+    comfortable range.
+    """
+
+    feels_like: float
+    until: datetime
+    starts: str | None = None
+    starts_at: datetime | None = None
+
+
+def forecast(
+    settings: Settings,
+    target: float,
+    feels_like: float,
+    readings: tuple[tuple[datetime, float], ...],
+    last_heating: datetime,
+    last_cooling: datetime,
+    now: datetime,
+) -> Forecast | None:
+    """The room's trend over the look-back, carried forward as a straight line.
+
+    None without readings from long enough to draw one: after a restart, and while
+    the AC heats or cools or has only just stopped. The line says nothing about what
+    the AC will do to the room, only where the room goes left alone, so Auto starting
+    is as far as it reaches for the AC.
+    """
+    points = (*readings, (now, feels_like))
+    since, was = points[_reference(points, now)]
+    if now - since < FORECAST_NEEDS:
+        return None
+    rate = (feels_like - was) / (now - since).total_seconds()  # °C a second
+    ahead = FORECAST_AHEAD.total_seconds()
+    until = now + FORECAST_AHEAD
+    heading = Forecast(feels_like + rate * ahead, until)
+    if rate == 0:
+        return heading
+    # Where Auto starts on the side the room is moving to: the near side, or the far
+    # side while the hour after the AC ran the other way lasts.
+    rising = rate > 0
+    ran = last_heating if rising else last_cooling
+    far = max(settings.near_side, settings.far_side)
+    reach = far if now - ran < AFTER_A_RUN else settings.near_side
+    seconds = (target + (reach if rising else -reach) - feels_like) / rate
+    if not 0 < seconds <= ahead:
+        return heading  # already past it, or not reached within the hour
+    return replace(
+        heading,
+        starts="cool" if rising else "heat",
+        starts_at=now + timedelta(seconds=seconds),
     )
 
 

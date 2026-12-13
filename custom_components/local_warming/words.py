@@ -61,6 +61,24 @@ REASON_STATES = {
     "just_cooled": "idle",
 }
 
+# The room's history chart (chart.room_chart): its lines, the dotted line ahead of
+# now, and the mark on it where Auto would start the AC. {time} is where the panel
+# puts the time of day.
+CHART_LINES = {
+    "room_temperature": "Room temperature",
+    "feels_like": "Feels like",
+    "target": "Target",
+    "outdoor": "Outside",
+}
+CHART_FORECAST = "Where it's heading"
+CHART_STARTS = {
+    "cool": "Cooling starts about {time}",
+    "heat": "Heating starts about {time}",
+}
+CHART_EMPTY = (
+    "Nothing to show yet. The chart fills in as Home Assistant records this room."
+)
+
 # Everyone has left and the room hasn't gone Away yet, on a room's card
 # (room.RoomRunner.away_at). {time} is where the card counts down.
 # A few words, so they fit beside the mode and fan.

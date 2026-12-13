@@ -429,6 +429,25 @@ async def test_room_events_for_a_room_that_isnt_running(hass, no_house, ws):
     )
 
 
+# --- The chart ---
+
+
+async def test_room_chart_gives_a_rooms_history_to_draw(hass, house, ws):
+    """No recorder in this test: the chart says there is nothing yet."""
+    reply = await ws("room_chart", room_id=room_id(house), hours=6)
+    chart = reply["result"]
+    assert chart["end"] - chart["start"] == 6 * 3600 * 1000
+    assert (chart["lines"], chart["running"]) == ([], [])
+    assert chart["empty"].startswith("Nothing to show yet.")
+
+
+async def test_room_chart_for_a_room_that_isnt_running(hass, no_house, ws):
+    reply = await ws("room_chart", room_id="gone", hours=24)
+    assert reply["error"]["message"] == (
+        "That room isn't running. Try again in a moment."
+    )
+
+
 # --- AC fan speeds ---
 
 
@@ -724,6 +743,7 @@ async def test_a_rooms_own_range_stays_the_right_way_round(hass, house, ws):
         ("save_room", {"name": "X", "ac": BEDROOM_AC, "temperature_sensors": [TEMP]}),
         ("remove_room", {"room_id": "any"}),
         ("room_events", {"room_id": "any"}),
+        ("room_chart", {"room_id": "any", "hours": 24}),
         ("ac_fan_speeds", {"ac": AC}),
     ],
 )
