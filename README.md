@@ -33,6 +33,12 @@ It's free and runs on your own Home Assistant. Each room is a standard `climate`
 
 ## What the remote can't do
 
+<p align="center">
+  <img alt="The History chart on a room's page over 24 hours: what the room felt like, its temperature, its target and the weather outside, with shaded bands where the AC cooled or ran its fan. A dotted line carries on from now and is marked with the time cooling would start." width="720" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-history.png">
+</p>
+
+<p align="center"><em>One room over a day: outside went from 16 °C to 28 °C, the room stayed close to its target, and the AC rested all night. The dotted line is where the room is heading.</em></p>
+
 - **Watch where the room is heading.** A wall controller only knows the air at its own sensor, so its Auto holds one temperature from both sides and can end up heating a room it just cooled. Local Warming keeps each room's last half hour of readings. A room that's a little warm and already cooling down by itself is left alone. So is a room the AC has just cooled a little too far: it isn't heated straight after.
 - **Mean the same thing every day.** 22 on the remote is one room on a muggy afternoon and another on a dry winter night. Set 22 here and it feels like 22 on both.
 - **Use less power.** A remote runs the AC until someone remembers it. Local Warming rests the AC while the room is comfortable, tries the fan before the compressor, leaves a room alone while it is getting there by itself, and turns it off when everyone is out. Using less is a goal we build towards; measuring it is planned.
@@ -135,11 +141,7 @@ Each room gets a thermostat with a fire icon. Its temperature is what the room f
 
 </details>
 
-A remote can't tell you what happened while you were out. Each room's page in the panel opens with a chart of what the room felt like, what it was set to, the weather outside and when the AC ran; while the AC rests, a dotted line shows where the room is heading and when the AC would start. Under the chart the page breaks the number down into air, humidity, fan and the weather lately, and lists every change and who made it, which settles a surprising number of arguments.
-
-<p align="center">
-  <img alt="The History chart on a room's page over 24 hours: what the room felt like, its temperature, its target and the weather outside, with shaded bands where the AC cooled or ran its fan. A dotted line carries on from now and is marked with the time cooling would start." width="720" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-history.png">
-</p>
+A remote can't tell you what happened while you were out. Each room's page in the panel opens with its history chart, [pictured above](#what-the-remote-cant-do). Under the chart the page breaks the number down into air, humidity, fan and the weather lately, and lists every change and who made it, which settles a surprising number of arguments.
 
 <p align="center">
   <img alt="Part of a room's page in the Local Warming panel. The room is idle and feels like 22.3, and a line says cooling starts at 22.5 and heating at 21.5. Four tiles show why it feels that way: air 22, humidity 58%, fan Low, and outside lately 24.1, which makes it feel 0.4 cooler." width="440" src="https://raw.githubusercontent.com/lebronaire/local-warming/main/images/room-page.png">
