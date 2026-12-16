@@ -52,7 +52,7 @@ def room(**changes):
         "no_reading": False,
         "in_control": True,
         "feels_like": 22.1,
-        "comfortable": ComfortableRange(None, heat_under=0.5, cool_over=0.5),
+        "comfortable": ComfortableRange(None, heat_under=0.5, cool_over=0.5, near=0.5),
         "room_temperature": 22.4,
         "target": 22.0,
         "humidity": 59.0,
@@ -509,7 +509,7 @@ async def test_the_acs_integration_goes_by_its_name(hass):
 
 # --- The card says why ---
 
-FAR = ComfortableRange("just_cooled", heat_under=2.0, cool_over=0.5)
+FAR = ComfortableRange("just_cooled", heat_under=2.0, cool_over=0.5, near=0.5)
 RESTING = State("climate.ac", "off", {"hvac_modes": ["off", "heat", "cool"]})
 
 

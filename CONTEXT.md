@@ -26,7 +26,7 @@ The temperature Local Warming sends to the AC to deliver the target.
 _Avoid_: target
 
 **Comfortable range**:
-The range around the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target. Each side is at the near side, or at the far side while the room is past the near side and either heading back or in the hour after a run the other way.
+The range around the target in which Auto leaves the AC off. The AC starts when feels-like leaves it and stops at the target. Each side is at the near side, or at the far side in the hour after a run the other way, or while the room is past the near side on it and heading back.
 Shown as the green band on the card. Two settings: how far off the target the AC starts, and how far while the room is getting there by itself.
 _Avoid_: tolerance, the band, deadband, hysteresis
 
@@ -42,7 +42,7 @@ _Avoid_: cooldown, lockout
 The two distances from the target at which Auto starts the AC: the near side (0.5 °C) normally, the far side (2 °C) while the room is heading back or in the hour after a run the other way.
 
 **Close to the target**:
-No further from the target, either way, than the near side reaches. Narrower than the comfortable range.
+No further from the target, either way, than the near side reaches, whatever the comfortable range is doing.
 
 **Reason**:
 The line on a room's card that says why the AC is doing what it is doing, in a room Local Warming runs in Auto.

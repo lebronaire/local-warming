@@ -48,6 +48,9 @@ async def humidity(hass, value) -> None:
 
 async def test_a_settled_room_runs_no_checks(hass, fake_ac, freezer):
     room = await start(hass)
+    # The one check due: the end of the hour after the fake AC was seen cooling.
+    assert room.next_check == dt_util.utcnow() + timedelta(hours=1)
+    await tick(hass, freezer, 60)
     checks = room.checks
     assert room.next_check is None
     await tick(hass, freezer, 60)

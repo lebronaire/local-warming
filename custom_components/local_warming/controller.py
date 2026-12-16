@@ -111,12 +111,10 @@ class ComfortableRange:
     why: str | None
     heat_under: float
     cool_over: float
+    # How far the near side reaches. Both sides can be far, so it is kept, not worked
+    # out from them.
+    near: float
     until: datetime | None = None  # when time alone could bring the far side back
-
-    @property
-    def near(self) -> float:
-        """How far the near side reaches: the side where the AC starts sooner."""
-        return min(self.heat_under, self.cool_over)
 
     def holds(self, gap: float) -> bool:
         return -self.heat_under <= gap <= self.cool_over
@@ -159,29 +157,53 @@ def comfortable_range(
 ) -> ComfortableRange:
     """The comfortable range for what the room is doing right now.
 
-    Both sides are near, unless the room is past the near side and one of two things
-    holds. It is heading back: feels-like is closer to the target than it was half an
-    hour ago, so left alone it gets there. Or the AC ran the other way in the last
-    hour, and carried the room past the target itself. That side is then at the far
-    side. With nothing to compare with, the room isn't heading back.
+    A side is at the far side for one of two reasons. The AC ran the other way in the
+    last hour, and would carry the room past the target itself: known ahead, so the
+    side is far wherever the room is, and the card says where the AC really starts.
+    Or the room is past the near side on it and heading back: feels-like is closer to
+    the target than it was half an hour ago, so left alone it gets there. With nothing
+    to compare with, the room isn't heading back. Where both sides are far, the side
+    the room is on says why.
     """
     near = settings.near_side
     far = max(near, settings.far_side)
     gap = feels_like - target
     over = gap > 0
-    moved, until = _moved(readings, feels_like, now)
-    ran = last_heating if over else last_cooling
-    if abs(gap) <= near:
-        return ComfortableRange(None, near, near)
+    moved, moved_until = _moved(readings, feels_like, now)
+    back = abs(gap) > near and round(-moved if over else moved, 6) >= HEADING_BACK_BY
+    cool = _far_because(
+        now, last_heating, "just_heated", over and back, "cooling_down", moved_until
+    )
+    heat = _far_because(
+        now, last_cooling, "just_cooled", not over and back, "warming_up", moved_until
+    )
+    reasons = [side for side in ((cool, heat) if over else (heat, cool)) if side]
+    if not reasons:
+        return ComfortableRange(None, near, near, near)
+    return ComfortableRange(
+        reasons[0][0],
+        far if heat else near,
+        far if cool else near,
+        near,
+        min(until for _, until in reasons),
+    )
+
+
+def _far_because(
+    now: datetime,
+    ran: datetime,
+    just_ran: str,
+    heading_back: bool,
+    by_itself: str,
+    moved_until: datetime,
+) -> tuple[str, datetime] | None:
+    """Why one side is at the far side, and when time alone could end it; None if it
+    is near. ran is when the AC last ran the other way."""
     if now - ran < AFTER_A_RUN:
-        why, until = ("just_heated" if over else "just_cooled"), ran + AFTER_A_RUN
-    elif round(-moved if over else moved, 6) >= HEADING_BACK_BY:
-        why = "cooling_down" if over else "warming_up"
-    else:
-        return ComfortableRange(None, near, near)
-    if over:
-        return ComfortableRange(why, near, far, until)
-    return ComfortableRange(why, far, near, until)
+        return just_ran, ran + AFTER_A_RUN
+    if heading_back:
+        return by_itself, moved_until
+    return None
 
 
 def _moved(

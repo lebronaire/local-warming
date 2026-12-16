@@ -899,31 +899,52 @@ def test_a_run_that_overshoots_is_not_answered_the_other_way(mode, feels_like):
 
 
 def test_the_range_says_why_a_side_is_far_and_until_when():
-    near = controller.ComfortableRange(None, heat_under=0.5, cool_over=0.5)
+    near = controller.ComfortableRange(None, heat_under=0.5, cool_over=0.5, near=0.5)
     assert range_of(resting(feels_like=23)) == near
-    # Close to the target, both sides are near whatever else holds.
-    close = resting(
-        feels_like=22.5, last_heating=T0, readings=((minutes_ago(30), 23.0),)
-    )
+    # Close to the target and heading back, both sides are near.
+    close = resting(feels_like=22.5, readings=((minutes_ago(30), 23.0),))
     assert range_of(close) == near
+    # The hour after a run is known ahead, so the other side is far already: the
+    # card says where the AC really starts, not a point that moves once reached.
+    close = replace(close, last_heating=minutes_ago(20))
+    assert range_of(close) == controller.ComfortableRange(
+        "just_heated", 0.5, 2.0, 0.5, T0 + timedelta(minutes=40)
+    )
     after_heating = resting(feels_like=23, last_heating=minutes_ago(20))
     assert range_of(after_heating) == controller.ComfortableRange(
-        "just_heated", 0.5, 2.0, T0 + timedelta(minutes=40)
+        "just_heated", 0.5, 2.0, 0.5, T0 + timedelta(minutes=40)
     )
     after_cooling = resting(feels_like=21, last_cooling=minutes_ago(20))
     assert range_of(after_cooling) == controller.ComfortableRange(
-        "just_cooled", 2.0, 0.5, T0 + timedelta(minutes=40)
+        "just_cooled", 2.0, 0.5, 0.5, T0 + timedelta(minutes=40)
     )
     # Heading back until the reading after the one compared with is half an hour old.
     readings = ((minutes_ago(40), 23.4), (minutes_ago(12), 23.2))
     assert range_of(resting(feels_like=23, readings=readings)) == (
         controller.ComfortableRange(
-            "cooling_down", 0.5, 2.0, T0 + timedelta(minutes=18)
+            "cooling_down", 0.5, 2.0, 0.5, T0 + timedelta(minutes=18)
         )
     )
     readings = ((minutes_ago(12), 20.8),)
     assert range_of(resting(feels_like=21, readings=readings)) == (
-        controller.ComfortableRange("warming_up", 2.0, 0.5, T0 + timedelta(minutes=30))
+        controller.ComfortableRange(
+            "warming_up", 2.0, 0.5, 0.5, T0 + timedelta(minutes=30)
+        )
+    )
+
+
+def test_after_a_run_each_way_both_sides_are_far_and_the_room_s_side_says_why():
+    room = resting(
+        feels_like=21.9, last_heating=minutes_ago(50), last_cooling=minutes_ago(20)
+    )
+    assert range_of(room) == controller.ComfortableRange(
+        "just_cooled", 2.0, 2.0, 0.5, T0 + timedelta(minutes=10)
+    )
+    assert range_of(replace(room, feels_like=22.1)).why == "just_heated"
+    # Past the near side and heading back, with the hour on the other side.
+    room = resting(feels_like=23, last_cooling=minutes_ago(20), **cooling_down(23))
+    assert range_of(room) == controller.ComfortableRange(
+        "cooling_down", 2.0, 2.0, 0.5, T0 + timedelta(minutes=30)
     )
 
 

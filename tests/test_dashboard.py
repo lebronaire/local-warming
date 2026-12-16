@@ -50,7 +50,8 @@ async def test_status_says_how_the_room_is_doing(hass, room):
     state = hass.states.get(STATUS)
     assert state.state == "idle"
     assert state.attributes["options"] == list(words.STATUS)
-    assert state.attributes["comfortable_from"] == 23.5  # target 24, give or take 0.5
+    # Target 24. The AC was cooling, so for an hour heating starts only at 2 under.
+    assert state.attributes["comfortable_from"] == 22
     assert state.attributes["comfortable_to"] == 24.5
     assert state.attributes["waiting_until"] is None
 
@@ -74,7 +75,8 @@ async def test_comfortable_range_in_the_house_s_own_units(hass, fake_ac):
     use_fahrenheit(hass, fake_ac)
     await setup_entry(hass, make_entry())  # target 75 °F, from the AC
     state = hass.states.get(STATUS)
-    assert state.attributes["comfortable_from"] == 74.1  # give or take 0.5 °C
+    # 0.5 °C over, and 2 °C under: the AC was cooling.
+    assert state.attributes["comfortable_from"] == 71.4
     assert state.attributes["comfortable_to"] == 75.9
 
 
